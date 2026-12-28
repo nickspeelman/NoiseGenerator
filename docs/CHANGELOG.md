@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.0-alpha8 · Android build 8
+Skip the unavailable Android SDK `tools` package during GitHub Actions setup.
+
 ## 0.1.0-alpha7 · Android build 7
 Show the active playback and privacy presets, distinguish custom settings, and explain presets and individual controls on request. Clarify timer replacement, sound selection and changes to layers, EQ and movement on both players.
 

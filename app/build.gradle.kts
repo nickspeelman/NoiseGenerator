@@ -10,8 +10,8 @@ android {
         applicationId = "com.nickspeelman.noisegenerator"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.1.0-alpha7"
+        versionCode = 8
+        versionName = "0.1.0-alpha8"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
