@@ -1,0 +1,23 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+      - run: node tests/sound.mjs
+      - run: node tests/playback.mjs
+      - run: bash gradlew :app:testDebugUnitTest :app:lintDebug :app:testPermissionGuard :app:verifyReleaseNoInternetPermission :app:assembleDebug :app:assembleRelease
+      - run: npm install --prefix "$RUNNER_TEMP/browser" playwright@1.56.1
+      - run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" node tests/browser.cjs

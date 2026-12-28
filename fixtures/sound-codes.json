@@ -1,0 +1,395 @@
+{
+  "status": "Revision 1 interoperability fixtures",
+  "valid": [
+    {
+      "label": "white",
+      "recipe": [
+        1,
+        [
+          [
+            0,
+            50,
+            0,
+            0,
+            0,
+            7,
+            1000,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "4680_0077"
+    },
+    {
+      "label": "pink",
+      "recipe": [
+        1,
+        [
+          [
+            1,
+            50,
+            0,
+            0,
+            0,
+            7,
+            1000,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "4P80_007Q"
+    },
+    {
+      "label": "brown",
+      "recipe": [
+        1,
+        [
+          [
+            2,
+            50,
+            0,
+            0,
+            0,
+            7,
+            1000,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "5680_0076"
+    },
+    {
+      "label": "green",
+      "recipe": [
+        1,
+        [
+          [
+            3,
+            50,
+            0,
+            0,
+            0,
+            7,
+            1000,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "5P80_007P"
+    },
+    {
+      "label": "blue",
+      "recipe": [
+        1,
+        [
+          [
+            4,
+            50,
+            0,
+            0,
+            0,
+            7,
+            1000,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "6680_0075"
+    },
+    {
+      "label": "violet",
+      "recipe": [
+        1,
+        [
+          [
+            5,
+            50,
+            0,
+            0,
+            0,
+            7,
+            1000,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "6P80_007N"
+    },
+    {
+      "label": "grey",
+      "recipe": [
+        1,
+        [
+          [
+            6,
+            50,
+            0,
+            0,
+            0,
+            7,
+            1000,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "7680_0074"
+    },
+    {
+      "label": "soft stereo",
+      "recipe": [
+        1,
+        [
+          [
+            2,
+            44,
+            1,
+            91,
+            9,
+            7,
+            1000,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "55G1_PWQW"
+    },
+    {
+      "label": "bright left",
+      "recipe": [
+        1,
+        [
+          [
+            0,
+            80,
+            0,
+            94,
+            3,
+            4,
+            1000,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "4A00_QHMP"
+    },
+    {
+      "label": "edge case",
+      "recipe": [
+        1,
+        [
+          [
+            6,
+            100,
+            119,
+            120,
+            15,
+            14,
+            1000,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "7CKQ_Y7Y0"
+    },
+    {
+      "label": "two layers",
+      "recipe": [
+        1,
+        [
+          [
+            2,
+            50,
+            0,
+            0,
+            0,
+            7,
+            700,
+            0
+          ],
+          [
+            0,
+            50,
+            0,
+            0,
+            0,
+            7,
+            300,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "8BCR_JRPT_V68P_3AC1_C60P_30B1_G5GV_JRDS_G60P_30Q9_CBCR_2RD9_G5GR_2RC1_C60P_3EB1_K60R_2RC2_XBMP_5PQ9_CBDE_JRPS_G5GR_5TQ8_0"
+    },
+    {
+      "label": "EQ, modulation and a muted layer",
+      "recipe": [
+        1,
+        [
+          [
+            1,
+            48,
+            0,
+            90,
+            8,
+            8,
+            875,
+            0
+          ],
+          [
+            3,
+            50,
+            5,
+            85,
+            15,
+            5,
+            125,
+            1
+          ]
+        ],
+        [
+          0,
+          0,
+          10,
+          20,
+          0,
+          -5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          [
+            1200,
+            -25,
+            90
+          ]
+        ],
+        [
+          100,
+          12000
+        ]
+      ],
+      "code": "8BCR_JRPT_V64P_38E1_C60P_3JC1_C70P_3GB1_R6WT_JRC2_X5HD_K6B1_N60P_3AB1_R6MP_32D9_C6MP_32CH_N5GR_NTQ9_CBCR_2RC1_C64R_2RCH_G5GR_2RB9_N5GR_2RC1_C60P_30Q9_CBDD_K2CH_G60P_2TCH_N5GW_K0QA_X5HD_K2C1_G5GR_K4C1_G61E_NTW"
+    }
+  ],
+  "invalid": [
+    {
+      "code": "4680_007X",
+      "reason": "check digit"
+    },
+    {
+      "code": "FFFF_I234",
+      "reason": "unknown symbol"
+    },
+    {
+      "code": "0000_0000",
+      "reason": "reserved format"
+    },
+    {
+      "code": "456",
+      "reason": "too short"
+    },
+    {
+      "code": "7P80_007M",
+      "reason": "unsupported color"
+    },
+    {
+      "code": "4WM0_0075",
+      "reason": "tone out of range"
+    },
+    {
+      "code": "4P9K_CG77",
+      "reason": "filters cross"
+    },
+    {
+      "code": "8BCR_JRPT_X5HD_NTB2_VBMP_5PC1_C61E_NTB",
+      "reason": "missing layer"
+    },
+    {
+      "code": "8BCS_2RPT_V64P_3AC1_C60P_30B1_G5GV_JRC9_G60R_2RC2_XBMP_5PQ9_CBDE_JRPS_G5GR_5TQ8_A",
+      "reason": "unknown generator revision"
+    },
+    {
+      "code": "8BCR_JRPT_V64P_3AC1_C60P_30B1_G5GV_JRC9_G60R_2RC2_XBMP_5PQ9_CBDE_JRPS_G5GR_5TB1_R6NE_GX",
+      "reason": "extra field"
+    }
+  ],
+  "normalization": [
+    {
+      "input": " 55g1-pwqw ",
+      "expected": "55G1_PWQW"
+    },
+    {
+      "input": "4P80007Q",
+      "expected": "4P80_007Q"
+    }
+  ]
+}
+

@@ -1,0 +1,6 @@
+# NoiseGenerator
+Read docs/ASIDE-REVIEW.md, DESIGN_PRINCIPLES, STYLE_GUIDE, PRIVACY, COMMITMENTS, SOUND-CODES and DSP in docs before changing behavior. Keep Underscore replaceable. Preserve com.nickspeelman.noisegenerator and brand-neutral storage, links and formats. Work here only. Aside is read-only. Keep external inputs out.
+ 
+Maintain free, local synthesis on native Android and static web. No accounts, ads, purchases, tracking, engagement prompts, network SDKs or Android Internet permission. Keep Bridge, pairing, casting and hosted libraries on hold. Keep ordinary routes. Preserve quiet accessible controls, fixed sea glass, reversible settings and dark underscore on pale. Explain limits where exposure happens.
+
+One playback owner per platform. Separate sound, playback, library metadata and privacy. Never autoplay imports or change device volume. Preserve old sounds. Update specifications, effective summaries, tests and both consumers of shared vectors together. Check interruption, timer, lifecycle, restore, sharing, browser offline and release packaging. Record real verification gaps. Document dependencies. Follow docs/VERSIONING.md once per changed task. No implicit licensing, commits, pushes, publishing or deployment.

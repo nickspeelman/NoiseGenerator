@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#183f38" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self'; style-src 'self'"
+    />
+    <title>Underscore</title>
+    <script src="launch.js"></script>
+    <link rel="icon" href="icon.svg" />
+    <link rel="manifest" href="app.webmanifest" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="player.mjs"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" class="symbols">
+      <symbol id="icon-copy" viewBox="0 0 24 24">
+        <path
+          d="M8 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19Z M15.5 5V4Q15.5 2.5 14 2.5H4Q2.5 2.5 2.5 4V14Q2.5 15.5 4 15.5H5"
+        />
+      </symbol>
+      <symbol id="icon-share" viewBox="0 0 24 24">
+        <path
+          d="M8 10.5L15.5 6.5 M8 13.5L15.5 17.5 M8.5 12A3 3 0 1 0 2.5 12A3 3 0 1 0 8.5 12 M21.5 5A3 3 0 1 0 15.5 5A3 3 0 1 0 21.5 5 M21.5 19A3 3 0 1 0 15.5 19A3 3 0 1 0 21.5 19"
+        />
+      </symbol>
+    </svg>
+    <main>
+      <p id="error" role="alert"></p>
+      <section id="player">
+        <small role="status" id="copyStatus"></small>
+        <div class="title">
+          <h1 id="name">Pink</h1>
+          <div class="playerCode">
+            <code id="currentCode" tabindex="0"></code
+            ><button
+              class="iconAction"
+              id="playerCopy"
+              aria-label="Copy sound code"
+              title="Copy sound code"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <use href="#icon-copy" />
+              </svg>
+            </button>
+          </div>
+          <button class="quiet" id="openShare">Share</button>
+        </div>
+        <div class="title">
+          <div id="state" role="status">Ready</div>
+          <button class="help" id="customize" data-page="custom">
+            Customize sound
+          </button>
+        </div>
+        <div class="row transport">
+          <button id="play" class="primary">Play</button
+          ><button id="stop">Stop</button>
+        </div>
+        <div id="quick" class="row"></div>
+        <label
+          >App volume <output id="level">24%</output
+          ><input id="volume" type="range" value="24" aria-label="App volume"
+        /></label>
+        <details>
+          <summary id="timer">Timer · Until stopped</summary>
+          <div id="timerHelp"></div>
+          <p>
+            A duration or end time replaces the timer. Only +15 min adds time.
+          </p>
+          <div class="row">
+            <button data-min="15">15 min</button
+            ><button data-min="30">30 min</button
+            ><button data-min="60">1 hour</button>
+          </div>
+          <div class="row">
+            <input
+              id="minutes"
+              aria-label="Minutes"
+              type="number"
+              min="1"
+              max="10080"
+              value="45"
+            /><button id="duration">Set minutes</button>
+          </div>
+          <div class="row">
+            <input
+              id="time"
+              aria-label="Local end time"
+              type="time"
+              value="07:00"
+            /><button id="until">Set end time</button>
+          </div>
+          <div class="row">
+            <button id="extend">+15 min</button
+            ><button data-min="0">Until stopped</button>
+          </div>
+          <p>
+            Time continues through pauses. A clock time means the next
+            occurrence here. Stop clears the timer.
+          </p>
+          <div class="row">
+            <label
+              >Ramp in (s)<input
+                type="number"
+                id="ramp"
+                min="0"
+                max="60"
+                value="1" /></label
+            ><label
+              >Timer fade (s)<input
+                type="number"
+                id="fade"
+                min="0"
+                max="300"
+                value="10"
+            /></label>
+          </div>
+        </details>
+      </section>
+      <section hidden id="sounds">
+        <h1>More sounds</h1>
+        <p>
+          Choose one sound to replace the current mix. Your timer stays in
+          place.
+        </p>
+        <div id="choices"></div>
+        <button class="help" data-page="codes">Enter a sound code</button>
+      </section>
+      <section hidden id="custom">
+        <div class="title">
+          <h1>Customize sound</h1>
+          <button class="quiet" id="editShare">Share</button>
+        </div>
+        <p id="description"></p>
+        <button class="help" id="compare">How sounds are compared</button>
+        <p>Saved sounds are visible to anyone using this browser profile.</p>
+        <div class="row">
+          <button id="revert">Revert</button
+          ><button id="save">Save as new</button
+          ><button hidden id="update">Update</button>
+        </div>
+        <div id="edit"></div>
+        <details id="scope">
+          <summary>Live spectrum</summary>
+          <canvas
+            id="graph"
+            width="500"
+            height="120"
+            aria-label="Frequency levels"
+          ></canvas>
+        </details>
+      </section>
+      <section hidden id="library">
+        <h1>Saved sounds</h1>
+        <p>
+          Session only until you save. Anyone using this browser profile could
+          see saved sounds. Clearing site data can erase them.
+        </p>
+        <div class="row">
+          <button id="persist">Save in this browser</button
+          ><button id="erase">Erase browser library</button>
+        </div>
+        <div id="list"></div>
+        <button id="undo" hidden>Recover last deletion</button>
+        <details id="backup">
+          <summary>Backup and restore</summary>
+          <p>
+            Selected recipes and pins only. Plain files and QR codes are
+            readable and can be copied or synced by others. Deleting here cannot
+            recall copies.
+          </p>
+          <label
+            ><input type="checkbox" id="names" /> Include sound names</label
+          >
+          <div class="row">
+            <button id="download">Export JSON</button
+            ><button id="send">Library QR</button>
+          </div>
+          <label
+            >Preview local file<input type="file" id="file" accept=".json,.txt"
+          /></label>
+          <p id="progress"></p>
+          <button hidden id="cancel">Cancel QR transfer</button>
+        </details>
+      </section>
+      <section hidden id="codes">
+        <h1>Import sound</h1>
+        <label for="entry">Sound code</label>
+        <div class="row">
+          <input
+            id="entry"
+            maxlength="4096"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Enter code or link"
+          /><button id="preview">Preview</button>
+        </div>
+      </section>
+      <section hidden id="settings">
+        <h1>Settings</h1>
+        <label for="theme">Appearance</label>
+        <select aria-label="Appearance" id="theme">
+          <option value="">System</option>
+          <option>Light</option>
+          <option>Dark</option>
+          <option>Black</option>
+        </select>
+        <div id="quickHelp"></div>
+        <p>
+          Each button plays a sound. Choices stay in this browser profile.
+          Deleting a saved sound resets its button.
+        </p>
+        <div id="slots"></div>
+        <button id="defaults">Reset quick sounds</button>
+        <h2>Privacy and offline use</h2>
+        <p>
+          This page makes sound locally. No account or analytics. The host can
+          see page requests. Link fragments are read and removed here, but
+          history, extensions, clipboard, sync and screenshots can retain them.
+          Type a code on shared devices.
+        </p>
+        <p>
+          Offline cache stores the player separately from saved sounds. Browser
+          or battery settings can suspend audio, delay timers or evict files.
+          Keep the page open. Speakers and headphones vary.
+        </p>
+        <small id="offline">Offline cache not confirmed</small>
+      </section>
+    </main>
+    <nav aria-label="Main">
+      <button data-page="player">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 10V14 M7.5 6V18 M12 3V21 M16.5 7V17 M21 10V14" /></svg
+        >Player
+      </button>
+      <button data-page="sounds">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M2 9Q5 5 12 9T22 9 M2 15Q5 11 12 15T22 15" /></svg
+        >More sounds
+      </button>
+      <button data-page="library">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M6 3H18V21L12 17L6 21Z" /></svg
+        >Saved sounds
+      </button>
+      <button data-page="settings">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            d="M3 7H7 M11 7H21 M3 17H13 M17 17H21 M7 7A2 2 0 1 0 11 7A2 2 0 1 0 7 7 M13 17A2 2 0 1 0 17 17A2 2 0 1 0 13 17"
+          /></svg
+        >Settings
+      </button>
+    </nav>
+    <dialog id="soundShare" aria-labelledby="shareTitle">
+      <div class="title">
+        <h2 id="shareTitle">Share sound</h2>
+        <button id="closeShare" class="quiet">Close</button>
+      </div>
+      <p id="targetName"></p>
+      <div class="shareValue">
+        <div>
+          <h3>Sound code</h3>
+          <div class="code" id="targetCode" tabindex="0"></div>
+        </div>
+        <button
+          class="iconAction"
+          id="targetCopy"
+          aria-label="Copy sound code"
+          title="Copy sound code"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <use href="#icon-copy" />
+          </svg>
+        </button>
+      </div>
+      <div class="shareValue" id="linkRow">
+        <div>
+          <h3>Web player link</h3>
+          <div class="code" id="targetLink" tabindex="0"></div>
+        </div>
+        <button
+          class="iconAction"
+          id="linkCopy"
+          aria-label="Copy web player link"
+          title="Copy web player link"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <use href="#icon-copy" />
+          </svg>
+        </button>
+      </div>
+      <small id="localLink" hidden
+        >This link works only on this device while the local player is
+        running.</small
+      >
+      <p id="targetLimit">
+        Anyone with the code, QR or link can recreate this sound. The sound
+        name, timer and volume stay here. Copies cannot be revoked.
+      </p>
+      <p role="status" id="targetStatus"></p>
+      <div class="row">
+        <button id="targetShow">QR</button>
+        <button
+          class="iconAction"
+          id="targetSend"
+          aria-label="Share web player link"
+          title="Share web player link"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <use href="#icon-share" />
+          </svg>
+        </button>
+      </div>
+      <canvas hidden id="targetQR" aria-label="Sound code QR"></canvas>
+      <div id="playerOptions">
+        <details id="quickOptions">
+          <summary>Share a quick sound</summary>
+          <div id="quickShare"></div>
+        </details>
+        <button class="help" id="openImport">Enter a sound code</button>
+      </div>
+    </dialog>
+    <dialog id="modal" aria-labelledby="heading">
+      <h2 id="heading"></h2>
+      <div id="body"></div>
+      <div id="actions" class="row"></div>
+    </dialog>
+    <noscript>JavaScript is needed for local playback.</noscript>
+  </body>
+</html>

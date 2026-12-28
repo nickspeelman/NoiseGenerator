@@ -1,0 +1,20 @@
+# Aside review
+
+The implementation paths are MainActivity.java for grouping and disclosures, Policy.java and Sound.java for nearest settings, LibraryBackup.java and res/xml/{backup,transfer}.xml for transport choice, Playback.java and Quick.java for one-step playback, and app/build.gradle.kts for the merged manifest. CoreTest.policies, testPermissionGuard and tests/browser.cjs check these boundaries. res/mipmap-anydpi/icon.xml and web/icon.svg keep the reviewed color direction. Compared circular renders at 24, 48 and 96 px. The low horizontal bar clears the mask at each size.
+Read the clean sibling LocalJournal at 95de752fd8b98631ebe2a48a1689ef2f8a548c5c. This matches the reference revision. Paths below start at its root or its localjournal package.
+
+* README, AGENTS, DESIGN_PRINCIPLES, COMMITMENTS, PRIVACY and VERSIONING pair minimal attention with inspectable limits and one release update per task. Apply that to a silent opening, a single tap to play and no commercial or engagement surfaces.
+* Both res/mipmap-anydpi launcher XMLs resolve through drawable/ic_launcher_background and foreground to values/colors.xml. The comma uses SeaGlass900 #183F38 over SeaGlass100 #DCEFE9. Keep that order with a low underscore. ui/theme/{Color,Theme,Type}.kt uses fixed roles, a serif headline and sans controls. SettingsScreen and PrivacyScreen group controls with 16 dp padding and offer expandable explanation in PrivacySummaryCard.
+* privacy/PrivacyPresets.closest resolves ties by ordinal and ignores inactive relock policy. PrivacySummaryBuilder describes effective data/PrivacySettings. Adopt three independent comparisons, ignoring disabled launch behavior. Adapt PrivacyChangePolicy's whole-change check to pre-change disclosure without journal authentication.
+* backup/AsideBackupAgent.onFullBackup permits settings separately, checks transport flags and emits a temporary snapshot. AndroidBackupPolicy and Alpha4BackupPresetTest exclude both on API 26–27 for Balanced. Here allow only saved sounds, exclude even settings. Mirror the XML backup allowlist principle. export/ExportActions and ExportFileManager distinguish provider grants and stale file cleanup. Prefer direct picker writes.
+* widget/AsideWidgetProvider and quickentry/QuickEntryActivity finish a small action without full navigation. Send quick playback commands to the same service. AndroidManifest, app/build.gradle.kts VerifyNoInternetPermissionTask and .github/workflows/android-ci.yml guard the merged release, with privacy tests covering individual changes and summary truth. Use a transforming manifest check here too.
+
+## Player interface review
+
+Read the local LocalJournal checkout’s revised DESIGN_PRINCIPLES.md and STYLE_GUIDE.md at working-tree HEAD 95de752. Adapted the guidance in [Design principles](DESIGN_PRINCIPLES.md) and [Style guide](STYLE_GUIDE.md). The journal’s quick entry maps to one-step playback. Its report explanations map to optional sound comparisons. Its backup disclosure maps to readable exports and name selection. MainActivity and the static player now separate the listening controls from occasional tasks. No journal code, data or font files were imported.
+
+The bottom bar in the local Aside MainActivity.kt uses four labeled destinations with selected states and treats Privacy as part of Settings. Underscore uses this pattern for Player, More sounds, Saved sounds and Settings. The web and native players use matching original line icons. The space above the tray stays empty when controls fit.
+
+## Settings comparison
+
+The supplied Aside screenshot separates the label, an information action and the current control state. The supplied Playback screenshot showed equal-looking preset buttons with no selected indicator. Underscore keeps its sea-glass colors, uses radio buttons for replacement presets, switches for independent choices and separate help targets for both. Policy supplies the effective summaries and preset details. The browser uses the same help pattern for timer, quick sounds and editor choices.

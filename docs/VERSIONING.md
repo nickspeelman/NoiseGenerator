@@ -1,0 +1,2 @@
+# Versioning
+One release preparation update at the end of each changed task. Increment versionCode once, advance versionName and update CHANGELOG.md together. No bump for questions or no-ops. Update the service worker asset cache generation when changing the site. Keep library format, QR envelope, wire markers and generator revisions independent. Keep old readers and seeds under test. The owner handles tags, signing and publication.
