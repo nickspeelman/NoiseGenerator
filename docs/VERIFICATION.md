@@ -1,5 +1,69 @@
 # Alpha verification
 
+## Alpha 26
+
+Chrome checked initial expansion, automatically closing the previous layer, keeping manually reopened layers visible, removal, independent Whole mix controls, layer help and sharing, reset and the existing offline preview checks. Node checked old codes, a new shared fixture, backups, isolated stereo processing and worklet playback. A separate dense 770-symbol round trip passed. All eight JVM tests passed including cross-platform code, QR, backup and fixed-seed audio comparisons at 44.1 and 48 kHz. Debug and unsigned release builds and permission checks passed. Inspected build 26 for the verified-link declaration and absence of Internet permission. Lint reported 0 errors, 13 warnings and 1 hint.
+
+Physical-device layout, rotation, TalkBack, focus interruptions, listening and sustained playback performance with eight fully processed layers remain unverified.
+
+## Alpha 25
+
+Chrome checked the heading order with two layers, Whole mix before Equalizer and Slow pulse, and the matching structure in Customize sound. At 360 px a long Quick Sounds label truncated on one line with equal button heights and the full accessible label and tooltip. Reviewed the browser screenshots. Android unit tests, debug and release builds, lint and permission checks completed successfully. Native layout and TalkBack remain unverified on a device.
+
+## Alpha 24
+
+Chrome confirmed that the hint directly below Continuous color names that slider. Android unit tests, debug and release builds, lint and permission checks completed successfully. Native layout remains unverified on a device.
+
+## Alpha 23
+
+Chrome checked Back cancellation, discard, keeping and reverting live changes, reset, saving, applying a draft, the beforeunload handler and preview above navigation. Checked worklet messages for live preview edits, restoring the prior timed mix and returning to silence, including starting preview first after an offline reload. Reviewed the 360 × 800 layout. Node sound and worklet tests, eight JVM tests, both Android builds and permission checks passed. The release APK has no Internet permission. Lint reported 0 errors, 13 warnings and 1 hint.
+
+Still to check on Android hardware are Back, rotation, focus loss, unplugging, timer expiry during preview, quick exits, notification controls and TalkBack. Browser shutdown prompts depend on the browser and were not verified on mobile. No listening test was performed.
+
+## Alpha 22
+
+Chrome checked the caption directly below Continuous color, separate filter help, absence of the Equalizer summary button, individual EQ dialogs and changing a new Pink layer to Blue while the original stayed White. Node sound and playback checks, eight JVM tests, debug and unsigned release builds and permission checks passed. APK inspection confirmed no Internet permission. Lint reported 0 errors, 13 warnings and 1 hint. Android visual and screen reader checks remain outstanding.
+
+## Alpha 21
+
+Chrome checked Sound Lab help during timed playback, offline help for all ten graphic sliders, parametric controls and pulse timing, keyboard focus after Escape, Close, linked tone controls and filter limits. Reviewed the title, slider rows and a filter dialog at 360 × 800. Node sound and worklet tests and all eight JVM tests passed, including matching the 28 shared explanations. Both APK builds and permission checks passed. The release has no Internet permission. Lint reported 0 errors, 13 warnings and 1 hint. Native dialog layout, TalkBack, Back, rotation and interruptions while help is open still need device testing.
+
+## Alphas 19–20
+
+Chrome checked the Quick Sounds heading and editor shortcut during timed playback, the empty and populated Saved sounds menus, cancellation, saving a long name, backup help, file selection, restore preview, sharing and offline playback. Reviewed the player and library at 360 × 800. Node sound and worklet tests and all eight JVM tests passed. Debug and unsigned release assembly, lint and permission checks passed. Alpha 20 lint reported 0 errors, 13 warnings and 1 hint. The packaged release has no Internet permission. Android screen reader navigation, rotation and interruptions during the system file picker still need device testing.
+
+## Alphas 14–18
+
+Chrome checked the simplified Share dialog, combined library, name selection, separate backup controls, menus and quick assignment shortcut. The replacement picker listed three buttons and Cancel. Checked assignment from built-in, saved and unsaved sounds, hidden duplicate action, timer continuity, reset and offline playback. Sound Lab opened with White, allowed editing and sharing during playback without replacing the current code, started fresh after leaving, saved a separate entry and applied a draft explicitly. Reviewed Player, More sounds and Sound Lab at 360 × 800 and checked horizontal overflow at 320 px with enlarged text.
+
+Node sound and worklet tests and all eight JVM tests passed. Android debug and unsigned release builds, permission checks and packaged manifest inspection passed. Alpha 18 lint reported 0 errors, 13 warnings and 1 hint. Verify Android navigation, TalkBack, rotation during draft editing, dedicated mode, hardware interruptions and system share sheet return on a device.
+
+## Alpha 13
+
+Chrome displayed 55G1_PWQW when typing 55g1pwqw and passed Backspace, lowercase extended paste, link preview, sharing, restore and offline checks. Shared entry fixtures passed on Android and web, including mixed-case paths and library QR text. Node sound and worklet tests and eight JVM tests passed. Debug and unsigned release builds, permission guards and APK inspection passed. Lint reported 0 errors, 13 warnings and 1 hint. Physical Android keyboard and cursor behavior remain untested.
+
+## Alpha 12
+
+Android and web passed shared compact, legacy, packed, invalid and entry-format fixtures. The JVM also checked 200 generated web recipes and codes in both directions. Encoding those recipes with the previous web encoder and decoding with the new reader preserved every field. Total grouped length fell from 85,246 to 20,490 characters. The maximum-length fixture has 188 characters.
+
+Chrome passed manual grouping, Backspace, ungrouped extended preview, pasted link, sharing, QR, backup, restore and offline playback. Node sound and worklet checks passed. Eight JVM tests passed with none skipped, including QR decoding. Debug and unsigned release builds and permission checks passed. The packaged release has no Internet permission. Lint reported 0 errors, 13 warnings and 1 hint. Android keyboard composition, cursor edits, rotation, real camera scanning and interruptions during entry still need device checks.
+
+## Alpha 11
+
+Chrome passed the editor and library storage notice checks, expandable backup instructions, restore disclosure, file round trip, sharing, offline playback and narrow layouts. Reviewed the populated Saved sounds screen at 360 × 800. Node sound and worklet tests passed. No real browser eviction or cross-device transfer was simulated. Android changes for this task were limited to version metadata. The Android package was last built at alpha 10.
+
+## Alpha 10
+
+Chrome checked restore help and focus, Select all and clear, file backup and restore, selected library QR, row Share and focus return, single-row named export with two checked, Load, Rename, Delete, Pin, Duplicate and Edit. Checked a populated list at 360 px and at 320 px with 150% text. The expanded run used a longer test timeout after a local page load timed out during the Android build. Offline playback and Node sound and timer checks passed.
+
+Eight JVM tests passed with none skipped. Debug and unsigned release assembly, permission guards and APK inspection passed. Lint reported 0 errors, 13 warnings and 1 hint. Still check Android row sizing, TalkBack, rotation, system picker cancellation and returning to the list during an audio interruption on a device.
+
+## Alpha 9
+
+Node sound and worklet tests passed. At 48 kHz full-level white noise measured 0.426 RMS after the web master ramp versus about 0.141 at unity. This is a digital measurement. Chrome passed both copy actions, link share and QR canvas comparisons, import, restore, timer, mobile layout and offline playback. The Pages generation step passed local checks with absent, malformed and synthetic valid fingerprints.
+
+All eight Android JVM tests passed, including ZXing decoding of compact and large web-generated link QR samples. Debug and unsigned release assembly, lint and permission guards passed. The packaged release declares the verified host filter and no Internet permission. Still check signed domain verification, cold and warm link opens, rotation during preview, interruption and timer behavior on hardware, camera scanning, actual sound levels and the deployed offline update. No deployment or signing performed.
+
 Run [README commands](../README.md) from the root. For a clean Android build put :app:clean before the other Gradle tasks. Run both Node tests first. CoreTest.browserParity uses build/interop.json generated by tests/sound.mjs and otherwise skips. Generated results, screen captures, Gradle caches and local.properties stay untracked.
 
 ## Automated and visual checks

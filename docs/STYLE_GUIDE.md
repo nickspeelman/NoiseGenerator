@@ -4,22 +4,31 @@ Use the [design principles](DESIGN_PRINCIPLES.md) when choosing features. Use th
 
 ## Arrange controls around listening
 
-Leave the space between the compact player and the bottom tray empty. Omit the separate brand heading on the player. Keep Share and the small underlined Customize sound link near the current sound. Keep Play and Stop side by side when labels fit. Keep volume and the timer close to the quick sounds. Let content scroll when space is short.
+Leave the space between the compact player and the bottom tray empty. Omit the separate brand heading on the player. Place one overflow menu beside the sound name for Customize sound, Share and eligible quick assignments. Keep Play and Stop side by side when labels fit. Keep volume and the timer close to the quick sounds. Let content scroll when space is short.
 
 Give the player one reading order on a phone or a wide browser. Keep the column comfortably narrow. Allow roughly 16–20 dp of side space on phones. Use spacing and light separators to group tasks. Avoid panels inside panels, large blocks of instructions and decorative animation.
 
 | Place | Show first | Available on request |
 | --- | --- | --- |
-| Player | Current sound, state, Play or Pause, Stop, quick sounds, app volume and timer | More sounds, customization, saved sounds, sharing and settings |
+| Player | Current sound, state, Play or Pause, Stop, quick sounds, app volume and timer | More sounds, customization, sharing and settings |
 | Dedicated mode | Large playback controls, timer and a visible exit | Return to the ordinary player for secondary tasks |
 | Customize sound | Effective sound and a way to save or revert | Comparison method, filter detail, EQ and live spectrum |
-| Saved sounds | Listener’s names, pins and ways to load or edit | Manage for renaming, pinning, duplicating and deleting |
+| Sound Lab | A new neutral white layer, Preview sound, Start over, Save as new, Share and Use sound | Keep Preview sound reachable above navigation. Put Use sound guidance in help. |
+| More sounds | Saved sounds first, then built-in sounds. Each row has a tappable name and overflow menu. | Edit and Share for both. Selection, backup and management for saved sounds only. |
 | Share | Current code and consequences of sharing | QR, importing and exact recipe data |
 | Android settings | Current effect and presets | Individual controls and further explanation |
 
-Use a bottom tray with four labeled icons in order. Player, More sounds, Saved sounds and Settings each show a separate screen. Give the active destination a heavier label and an accessible selected state. Keep privacy and quick sound assignments in Settings. Preserve a direct route to Player. Dedicated mode keeps its own visible exit.
+Use a bottom tray with four labeled icons in order. Player, More sounds, Sound Lab and Settings each show a separate screen. Give the active destination a heavier label and an accessible selected state. Keep privacy and quick sound assignments in Settings. Preserve a direct route to Player. Dedicated mode keeps its own visible exit.
 
-Each quick button plays one preset or saved sound. Keep the full label available to assistive technology. Offer a single reset in Settings. Preserve assignments across renames and revert only affected buttons after deletion.
+Offer Make quick sound in player and library menus only when the exact recipe is absent from all three assignments. Show all three button numbers and names plus Cancel before changing a button. Ask for a name before saving a custom mix. Cancellation keeps every assignment unchanged.
+
+Compare edits with the sound at entry or the last successful save. Confirm before dropping changes on Back, navigation, reset or replacement. Offer Keep editing and Discard changes. For live customization also offer Keep changes so the player can keep the mix without overwriting a library entry. Preview follows changes through the existing player and ends on exit or backgrounding. Respect interruptions and the existing deadline.
+
+Give each numbered layer and Whole mix matching full-width, high-contrast heading bars in both editors. Make heading bars collapsible. Initially expand only Layer 1. Add layer opens the new layer and closes the previous automatically opened layer. A manually expanded layer stays open until manually closed during that edit session. Keep the nested Layer effects and Whole mix independently collapsible. Put Whole mix after Add layer. Both scopes offer graphic EQ, parametric bands and slow pulse with help that identifies the affected sound.
+
+In Sound Lab, use the title’s information button for a starting example. Put help beside color, layer controls, each filter and stereo slider, EQ controls and pulse settings. Describe the audible result, which direction to move and whether it affects one layer or the whole mix. Keep the same explanations in Customize sound for shared controls. Keep web/lab-help.mjs and LabHelp.java aligned through the browserParity test.
+
+Each quick button plays one preset or saved sound. Place a small **Quick Sounds** heading above the three buttons. Align the … button to the end of that line, label it **Edit quick sounds** for assistive technology and open the assignment controls directly. Use the same assignment controls as Settings and leave playback and the timer unchanged. Keep quick buttons at equal height with one line of text and a trailing ellipsis when needed. Keep the full label available to assistive technology. Offer a single reset in Settings. Preserve assignments across renames and revert only affected buttons after deletion.
 
 Give buttons on the same line equal widths. Keep icon and text buttons in equal columns even when their padding differs. Wrap labels, move buttons to another line or stack the group when space is tight. Keep Play wider than Stop on the player so the main playback action is easy to find.
 
@@ -35,7 +44,7 @@ Place a small circled i next to a setting that benefits from explanation. Give i
 
 ## Share from the sound in view
 
-Place a quiet **Share** action beside each preset, saved sound, assigned quick sound and import preview. Give repeated actions a screen reader label that includes the sound name. Keep the player uncluttered by grouping quick sounds under its existing Share action. Keep Share visible in dedicated mode and beside the editor title.
+Place a quiet **Share** action beside each assigned quick sound and import preview. For built-in and saved sounds, put Share in the row menu. Make the name fill the available row width. Tapping it chooses that sound. The menu and backup checkbox have separate targets and leave playback alone. Keep the row’s backup independent of checked sounds. Keep Save current sound and Restore sounds from backup file in the menu beside Saved sounds, even with an empty library. Explain storage when naming a sound and explain the backup before opening the picker. Keep the Select all menu for selected exports. Give repeated actions a screen reader label that includes the sound name. Keep the player uncluttered by grouping quick sounds under its existing Share action. Keep Share in the dedicated player menu and beside both editor titles.
 
 Open **Share sound** as a modal. Use an overlapping-sheets icon beside the code and another beside the web player link when available. On the web, also show the code and copy icon in the player header and incoming sound preview. Keep each target at least 48 dp or CSS pixels. Give the actions distinct screen reader labels. Copy the full value even when the display wraps or clips. Use the connected-dots share icon for the system action. Label it **Share web player link** for assistive technology and tooltips, or **Share sound code** when the link is unavailable. Keep importing separate from outgoing values.
 

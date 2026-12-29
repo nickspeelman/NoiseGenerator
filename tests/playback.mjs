@@ -42,4 +42,20 @@ send(true, 4, pure(1));
 advance(900);
 assert.equal(player.gain, 0);
 assert.deepEqual(events, [3, 4]);
+player.port.onmessage({data: {sound: pure(0), run: true, level: 1, fade: 1, ramp: 0.1, serial: ++serial}});
+let power = 0;
+for (let block = 0; block < 480; block++) {
+  player.process([], audio);
+  globalThis.currentTime += 128 / sampleRate;
+  for (const channel of audio[0]) for (const x of channel) {
+    assert.ok(Math.abs(x) <= 1);
+    if (block >= 80) power += x * x;
+  }
+}
+const rms = Math.sqrt(power / (400 * 256));
+assert.ok(rms > 0.35 && rms < 0.45);
+console.log("Full web volume RMS", rms);
+send(false, 0);
+for (let i = 0; i < 30; i++) player.process([], audio);
+assert.ok(audio[0].every(channel => channel.every(x => x === 0)));
 console.log("Worklet ramp, live edit, fade extension, pause and expiry passed.");

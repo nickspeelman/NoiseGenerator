@@ -19,15 +19,39 @@ public class CoreTest {
   }
 
   @Test
+  public void playerLinks() throws Exception {
+    String base = "https://underscore.nickspeelman.com/";
+    for (String root : List.of(base, "https://underscore.nickspeelman.com")) {
+      String url = Sound.shareValue(root, "55G1_PWQW");
+      assertTrue(Sound.isPlayerLink(base, url));
+      assertEquals("55G1_PWQW", Sound.decode(url).code());
+    }
+    for (String root : List.of("http://underscore.nickspeelman.com/", base + "other",
+        "https://underscore.nickspeelman.com.example/", "https://underscore.nickspeelman.com@evil.invalid/"))
+      assertFalse(Sound.isPlayerLink(base, root + "#s=55G1_PWQW"));
+    assertFalse(Sound.isPlayerLink(base, base + "#s=" + "0".repeat(4096)));
+    assertThrows(Exception.class, () -> Sound.decode(base + "#s=55G1_PWQX"));
+  }
+
+  @Test
   public void codes() throws Exception {
     JSONObject vectors =
         new JSONObject(Library.read(getClass().getResourceAsStream("/sound-codes.json")));
+    for (Object entry : items(vectors.getJSONArray("entry"))) {
+      JSONObject x = (JSONObject) entry;
+      assertEquals(x.getString("expected"), Sound.groupEntry(x.getString("input")));
+    }
     for (Object entry : items(vectors.getJSONArray("valid"))) {
       JSONObject x = (JSONObject) entry;
       String code = x.getString("code");
       Sound s = Sound.decode(code);
       assertEquals(x.getJSONArray("recipe").toString(), s.json());
       assertEquals(code, s.code());
+      if (x.has("legacy")) {
+        String old = x.getString("legacy");
+        assertEquals(s.json(), Sound.decode(old).json());
+        assertEquals(code, Sound.decode("https://underscore.nickspeelman.com/#s=" + old).code());
+      }
       assertEquals(code, Sound.shareValue("", code));
       String link = Sound.shareValue("https://example.invalid/player/", code);
       assertEquals("https://example.invalid/player/#s=" + code, link);
@@ -170,6 +194,28 @@ public class CoreTest {
     JSONObject root;
     try (FileInputStream in = new FileInputStream(input)) {
       root = new JSONObject(Library.read(in));
+    }
+    JSONObject help = root.getJSONObject("labHelp");
+    for (Iterator<String> keys = help.keys(); keys.hasNext(); ) {
+      String key = keys.next();
+      if (key.equals("graphicBands"))
+        assertArrayEquals(LabHelp.GRAPHIC_BANDS, items(help.getJSONArray(key)).toArray());
+      else
+        assertEquals(help.getString(key), LabHelp.class.getDeclaredField(key.toUpperCase(Locale.ROOT)).get(null));
+    }
+    for (Object entry : items(root.getJSONArray("packed"))) {
+      JSONObject x = (JSONObject) entry;
+      String recipe = x.getJSONArray("recipe").toString(), code = x.getString("code");
+      assertEquals(recipe, Sound.decode(code).json());
+      Sound decoded = Sound.parse(recipe);
+      assertEquals(code, decoded.code());
+      assertEquals(recipe, decoded.copy().json());
+      assertEquals(decoded.match(), decoded.copy().match());
+      if (decoded.layered()) {
+        String data = Library.encode(Collections.singletonList(
+            new Library.Item("Layer test", decoded, false)), true);
+        assertEquals(code, Library.parse(data).get(0).sound.code());
+      }
     }
     for (Object obj : items(root.getJSONArray("expected"))) {
       JSONObject sample = (JSONObject) obj;

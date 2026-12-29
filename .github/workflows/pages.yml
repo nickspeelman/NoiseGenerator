@@ -29,9 +29,33 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
-      - uses: actions/upload-pages-artifact@v4
+      - name: Associate the signed Android app
+        env:
+          SIGNING_SHA256: ${{ vars.ANDROID_SIGNING_SHA256 }}
+        run: |
+          node --input-type=module <<'JS'
+          import { mkdirSync, writeFileSync } from "node:fs";
+          const fingerprint = process.env.SIGNING_SHA256.trim().toUpperCase();
+          if (!fingerprint) {
+            console.log("::warning::Set ANDROID_SIGNING_SHA256 to enable verified Android links.");
+            process.exit(0);
+          }
+          if (!/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(fingerprint))
+            throw new Error("Expected a colon-separated SHA-256 certificate fingerprint");
+          mkdirSync("web/.well-known", { recursive: true });
+          writeFileSync("web/.well-known/assetlinks.json", JSON.stringify([{
+            relation: ["delegate_permission/common.handle_all_urls"],
+            target: {
+              namespace: "android_app",
+              package_name: "com.nickspeelman.noisegenerator",
+              sha256_cert_fingerprints: [fingerprint]
+            }
+          }]));
+          JS
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: './web'
+          include-hidden-files: true
 
       - name: Deploy to GitHub Pages
         id: deployment

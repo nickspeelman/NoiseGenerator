@@ -3,6 +3,7 @@ import fs from "node:fs";
 import {
   encode,
   decode,
+  groupEntry,
   presets,
   pure,
   match,
@@ -14,8 +15,15 @@ import {
 } from "../web/sound.mjs";
 import { Mix } from "../web/engine.mjs";
 import { matrix } from "../web/qr.mjs";
+import { labHelp } from "../web/lab-help.mjs";
 const vectors = JSON.parse(fs.readFileSync("fixtures/sound-codes.json"));
-for (const { code, recipe } of vectors.valid) {
+for (const { input, expected } of vectors.entry)
+  assert.equal(groupEntry(input), expected);
+for (const { code, recipe, legacy } of vectors.valid) {
+  if (legacy) {
+    assert.deepEqual(decode(legacy), recipe);
+    assert.equal(encode(decode("https://underscore.nickspeelman.com/#s=" + legacy)), code);
+  }
   assert.deepEqual(decode(code), recipe);
   assert.equal(encode(recipe), code);
   for (let i = 0; i < code.length; i++)
@@ -49,6 +57,45 @@ const upper = [
   [1000, 120000],
 ];
 assert.deepEqual(decode(encode(upper)), upper);
+const layered = vectors.valid.find(v => v.recipe[0] === 2).recipe;
+const plain = structuredClone(layered);
+plain[0] = 1;
+plain[1][0].length = 8;
+const dry = new Mix(plain, 48000, 77), wet = new Mix(layered, 48000, 77);
+let difference = 0;
+for (let i = 0; i < 48000; i++) {
+  dry.frame();
+  wet.frame();
+  assert.equal(dry.right, wet.right);
+  difference += Math.abs(dry.left - wet.left);
+}
+assert.ok(difference > 1);
+const maximum = [2, upper[1].map(l => [...l, ...upper.slice(2)]), ...upper.slice(2)];
+const packed = [];
+for (const recipe of [layered, maximum]) {
+  const code = encode(recipe);
+  assert.ok(code.startsWith("A"));
+  assert.deepEqual(decode(code), recipe);
+  const data = [{name: "Layer test", recipe, pinned: false}];
+  assert.deepEqual(restore(backup(data, true)), data);
+  packed.push({recipe, code});
+}
+assert.throws(() => encode([2, ...plain.slice(1)]));
+assert.throws(() => encode([1, ...layered.slice(1)]));
+assert.throws(() => encode([2, [[...plain[1][0], [], [], [0,0]]], [], [], [0,0]]));
+for (let i = 0; i < 200; i++) {
+  const layers = Array.from({ length: 1 + rand(8) }, () =>
+    [rand(7), rand(101), rand(60), 61 + rand(60), rand(16), rand(15), rand(1001), rand(2)]);
+  const graphic = i % 3 ? Array.from({length: 10}, (_, j) => j < i % 11 ? rand(241) - 120 : 0) : [];
+  const bands = Array.from({ length: i % 9 }, () =>
+    [20 + rand(19981), rand(241) - 120, 10 + rand(1991)]);
+  const motion = i % 2 ? [1 + rand(1000), 1000 + rand(119001)] : [0, 0];
+  const recipe = [1, layers, graphic, bands, motion];
+  const code = encode(recipe);
+  assert.ok(code.length <= 188);
+  assert.deepEqual(decode(code), recipe);
+  packed.push({recipe, code});
+}
 for (let i = 0; i < 500; i++) {
   const l = [
     rand(7),
@@ -92,10 +139,13 @@ fs.mkdirSync("build", { recursive: true });
 const dir = "build/";
 const expected = [];
 for (const text of [
+  "https://underscore.nickspeelman.com/#s=55G1_PWQW",
+  "https://underscore.nickspeelman.com/#s=" + encode(upper),
   "55G1_PWQW",
   encode(vectors.valid.at(-1).recipe),
   chunks[0],
   encode(upper),
+  "https://underscore.nickspeelman.com/#s=" + encode(maximum),
   "A".repeat(2150),
 ]) {
   const qr = matrix(text);
@@ -177,6 +227,7 @@ for (const rate of [44100, 48000]) {
     wide,
     metrics(vectors.valid.at(-1).recipe, rate),
     metrics(upper, rate),
+    metrics(layered, rate),
   );
 }
 const changed = decode("55G1_PWQW");
@@ -184,7 +235,7 @@ changed[1][0][5] = 6;
 const code = encode(changed);
 fs.writeFileSync(
   dir + "interop.json",
-  JSON.stringify({ stats, expected, chunks, code }),
+  JSON.stringify({ stats, expected, chunks, code, packed, labHelp }),
 );
 console.log(
   "Browser edited balance",

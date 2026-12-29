@@ -89,12 +89,42 @@ final class Engine {
     }
   }
 
-  static final class Mix {
-    final Voice[] voices;
-    final double[] coeff;
+  static final class Processor {
     final Filter[] eq;
     final double depth, step;
     double phase, left, right;
+
+    Processor(Effects s, int rate) {
+      eq = new Filter[2 * (s.eq.length + s.bands.size())];
+      int j = 0;
+      for (int i = 0; i < s.eq.length; i++)
+        for (int k = 0; k < 2; k++)
+          eq[j++] = new Filter(rate, 31.25 * (1 << i), 1.4, s.eq[i] / 10., 0);
+      for (int[] b : s.bands)
+        for (int k = 0; k < 2; k++) eq[j++] = new Filter(rate, b[0], b[2] / 100., b[1] / 10., 0);
+      depth = s.motion[0] / 2000.;
+      step = depth == 0 ? 0 : 2 * PI * 1000 / rate / s.motion[1];
+    }
+
+    void apply(double l, double r) {
+      for (int i = 0; i < eq.length; i += 2) {
+        l = eq[i].tick(l);
+        r = eq[i + 1].tick(r);
+      }
+      double g = depth == 0 ? 1 : (1 - depth * (1 - cos(phase)));
+      phase += step;
+      if (phase >= 2 * PI) phase -= 2 * PI;
+      left = l * g;
+      right = r * g;
+    }
+  }
+
+  static final class Mix {
+    final Voice[] voices;
+    final double[] coeff;
+    final Processor master;
+    final Processor[] local;
+    double left, right;
 
     Mix(Sound s, int rate, int seed) {
       int n = s.layers.size();
@@ -113,33 +143,28 @@ final class Engine {
         coeff[4 * i + 2] = a * min(1, l[5] / 7.);
         coeff[4 * i + 3] = coeff[4 * i + 2] * w;
       }
-      eq = new Filter[2 * (s.eq.length + s.bands.size())];
-      int j = 0;
-      for (int i = 0; i < s.eq.length; i++)
-        for (int k = 0; k < 2; k++)
-          eq[j++] = new Filter(rate, 31.25 * (1 << i), 1.4, s.eq[i] / 10., 0);
-      for (int[] b : s.bands)
-        for (int k = 0; k < 2; k++) eq[j++] = new Filter(rate, b[0], b[2] / 100., b[1] / 10., 0);
-      depth = s.motion[0] / 2000.;
-      step = depth == 0 ? 0 : 2 * PI * 1000 / rate / s.motion[1];
+      master = new Processor(s, rate);
+      local = new Processor[n];
+      for (int i = 0; i < n; i++) {
+        Effects fx = s.local.get(s.layers.get(i));
+        if (fx != null && fx.present()) local[i] = new Processor(fx, rate);
+      }
     }
 
     void frame() {
       double l = 0, r = 0;
       for (int i = 0; i < voices.length; i += 2) {
         double a = voices[i].next(), b = voices[i + 1].next();
-        l += coeff[i * 2] * a + coeff[i * 2 + 1] * b;
-        r += coeff[i * 2 + 2] * a - coeff[i * 2 + 3] * b;
+        double x = coeff[i * 2] * a + coeff[i * 2 + 1] * b;
+        double y = coeff[i * 2 + 2] * a - coeff[i * 2 + 3] * b;
+        Processor fx = local[i / 2];
+        if (fx != null) fx.apply(x, y);
+        l += fx == null ? x : fx.left;
+        r += fx == null ? y : fx.right;
       }
-      for (int i = 0; i < eq.length; i += 2) {
-        l = eq[i].tick(l);
-        r = eq[i + 1].tick(r);
-      }
-      double g = depth == 0 ? .25 : .25 * (1 - depth * (1 - cos(phase)));
-      phase += step;
-      if (phase >= 2 * PI) phase -= 2 * PI;
-      left = limit(l * g);
-      right = limit(r * g);
+      master.apply(l, r);
+      left = limit(master.left * .25);
+      right = limit(master.right * .25);
     }
 
     static double limit(double x) {

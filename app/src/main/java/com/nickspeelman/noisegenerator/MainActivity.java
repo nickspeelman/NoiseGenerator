@@ -23,11 +23,13 @@ public class MainActivity extends Activity {
   ScrollView scroll;
   int bg, fg, soft, primary, muted, page;
   boolean dark, details, showSpectrum, individual;
-  String managing = "";
   TextView state, summary, play, timerText;
   EditText codeInput;
   String draft = "", export, source = "";
-  Sound original;
+  Sound original, editEntry;
+  String entryTitle = "";
+  Button previewButton;
+  Sound labSound = new Sound(0);
   List<Library.Item> library;
   final Set<String> selected = new LinkedHashSet<>();
   Library.Item removed;
@@ -62,18 +64,27 @@ public class MainActivity extends Activity {
     original = sound.copy();
     if (saved != null) {
       page = saved.getInt("page");
+      if (page == 6) page = 1; // Previous Saved sounds destination.
       individual = saved.getBoolean("individual");
-      managing = saved.getString("managing", "");
       draft = saved.getString("draft", "");
       source = saved.getString("source", "");
       try {
+        if (saved.containsKey("sections")) {
+          sections = saved.getIntArray("sections");
+          layerEffects = saved.getBooleanArray("layerEffects");
+          mixOpen = saved.getBoolean("mixOpen");
+        }
+        entryTitle = saved.getString("entryTitle", "");
+        if (saved.containsKey("editEntry")) editEntry = Sound.decode(saved.getString("editEntry"));
         original = Sound.decode(saved.getString("original"));
+        if (page == 10 && saved.containsKey("lab")) labSound = Sound.decode(saved.getString("lab"));
       } catch (Exception ignored) {
       }
     }
     if (Build.VERSION.SDK_INT >= 33)
       getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
     draw();
+    if (saved == null) openLink(getIntent());
     if (saved == null
         && behavior[4] == 1
         && behavior[5] == 1
@@ -84,14 +95,34 @@ public class MainActivity extends Activity {
         && !playing) send(this, PLAY);
   }
 
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    openLink(intent);
+  }
+
+  private void openLink(Intent intent) {
+    if (!Intent.ACTION_VIEW.equals(intent.getAction())
+        || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+    String url = intent.getDataString();
+    if (url == null || !url.contains("#")) return;
+    if (Sound.isPlayerLink(getString(R.string.base_url), url)) accept(url);
+    else toast("Check the sound link. No changes made.");
+  }
+
   public void onSaveInstanceState(Bundle out) {
     remember();
     out.putInt("page", page);
     out.putBoolean("individual", individual);
-    out.putString("managing", managing);
     out.putString("source", source);
     out.putString("draft", draft);
+    if (editEntry != null) out.putString("editEntry", editEntry.code());
+    out.putIntArray("sections", sections.clone());
+    out.putBooleanArray("layerEffects", layerEffects.clone());
+    out.putBoolean("mixOpen", mixOpen);
+    out.putString("entryTitle", entryTitle);
     out.putString("original", original.code());
+    if (page == 10) out.putString("lab", labSound.code());
     super.onSaveInstanceState(out);
   }
 
@@ -102,6 +133,7 @@ public class MainActivity extends Activity {
   }
 
   public void onPause() {
+    endPreview();
     handler.removeCallbacks(refresh);
     spectrum = null;
     super.onPause();
@@ -122,9 +154,46 @@ public class MainActivity extends Activity {
     if (codeInput != null) draft = codeInput.getText().toString();
   }
 
+  void markClean() {
+    editEntry = page == 10 ? labSound.copy() : page == 2 ? sound.copy() : null;
+    entryTitle = title;
+  }
+
+  boolean changed() {
+    return editEntry != null && !editEntry.code().equals((page == 10 ? labSound : sound).code());
+  }
+
+  void guard(boolean replacing, Runnable leave) {
+    if (!changed()) {
+      leave.run();
+      return;
+    }
+    boolean live = page == 2 && !replacing;
+    AlertDialog.Builder prompt = dialog()
+        .setTitle(live ? "Keep your changes?" : "Discard changes?")
+        .setMessage(live
+            ? "Keep this mix on the player? Your saved sounds will stay unchanged."
+            : "You’ll lose your unsaved sound changes.")
+        .setNegativeButton("Keep editing", null)
+        .setPositiveButton("Discard changes", (d, i) -> {
+          if (live) choose(this, editEntry, entryTitle);
+          leave.run();
+        });
+    if (live) prompt.setNeutralButton("Keep changes", (d, i) -> leave.run());
+    prompt.show();
+  }
+
   void go(int next) {
+    if (page != next) guard(false, () -> openPage(next));
+  }
+
+  void openPage(int next) {
+    if (page == 10) endPreview();
     if (page != next) individual = page == 3 && next == 4;
+    if (next == 10 && page != 10) labSound = new Sound(0);
     page = next;
+    if (page == 2 || page == 10) resetSections();
+    markClean();
     draw();
   }
 
@@ -186,6 +255,7 @@ public class MainActivity extends Activity {
         sounds();
         break;
       case 2:
+      case 10:
         edit();
         break;
       case 3:
@@ -197,15 +267,34 @@ public class MainActivity extends Activity {
       case 5:
         settings(true);
         break;
-      case 6:
-        saved();
-        break;
       case 7:
         codes();
         break;
       case 8:
         preferences();
         break;
+      case 9:
+        head("Quick sounds");
+        quickSettings();
+        break;
+    }
+    previewButton = null;
+    if (page == 10) {
+      box = layout;
+      previewButton = button("Preview sound", () -> {
+        if (previewSound == null) startPreview(this, labSound);
+        else endPreview();
+        status();
+      });
+      LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+      params.gravity = Gravity.CENTER_HORIZONTAL;
+      params.setMargins(dp(8), dp(4), dp(8), dp(4));
+      previewButton.setLayoutParams(params);
+      previewButton.setPadding(dp(24), dp(8), dp(24), dp(8));
+      previewButton.setBackgroundTintList(ColorStateList.valueOf(primary));
+      previewButton.setTextColor(dark ? bg : 0xffeef7f4);
+      previewButton.setElevation(dp(5));
+      box = root;
     }
     if (behavior[4] == 0 || page != 0) tray(layout);
     setContentView(layout);
@@ -216,15 +305,15 @@ public class MainActivity extends Activity {
     LinearLayout bar = new LinearLayout(this);
     bar.setGravity(Gravity.CENTER_VERTICAL);
     bar.setPadding(0, dp(4), 0, dp(4));
-    int[] pages = {0, 1, 6, 8};
+    int[] pages = {0, 1, 10, 8};
     int[] icons = {
       R.drawable.tray_player,
       R.drawable.tray_sounds,
-      R.drawable.tray_library,
+      R.drawable.tray_lab,
       R.drawable.tray_settings
     };
-    String[] labels = {"Player", "More sounds", "Saved sounds", "Settings"};
-    int current = page == 4 || page == 5 ? 8 : page == 2 || page == 3 || page == 7 ? 0 : page;
+    String[] labels = {"Player", "More sounds", "Sound Lab", "Settings"};
+    int current = page == 4 || page == 5 ? 8 : page == 1 || page == 8 || page == 10 ? page : 0;
     for (int i = 0; i < pages.length; i++) {
       int dest = pages[i];
       boolean selected = dest == current;
@@ -395,6 +484,10 @@ public class MainActivity extends Activity {
   }
 
   void status() {
+    if (previewButton != null) {
+      String label = previewSound == null ? "Preview sound" : "Stop preview";
+      if (!label.contentEquals(previewButton.getText())) previewButton.setText(label);
+    }
     if (play != null) {
       play.setText(playing ? "Pause" : paused ? "Resume" : "Play");
       current();
@@ -428,9 +521,10 @@ public class MainActivity extends Activity {
 
   void current() {
     if (summary == null) return;
-    String match = sound.match();
-    String description = sound.describe();
-    String label = source.isEmpty() ? match : source;
+    Sound shown = page == 10 ? labSound : sound;
+    String match = shown.match();
+    String description = shown.describe();
+    String label = page == 10 || source.isEmpty() ? match : source;
     if (page == 0) {
       if (source.isEmpty() && match.startsWith("Custom ·"))
         label = description.equals("All layers silent") ? description : "Custom sound";
@@ -443,24 +537,23 @@ public class MainActivity extends Activity {
 
   void home() {
     boolean dedicated = behavior[4] == 1;
+    LinearLayout parent = box;
+    box = new LinearLayout(this);
+    box.setGravity(Gravity.CENTER_VERTICAL);
+    parent.addView(box, -1, -2);
     summary = text("");
     summary.setTypeface(Typeface.SERIF);
     summary.setTextSize(source.isEmpty() ? 32 : 24);
     current();
+    overflow("Current sound options", () ->
+        soundOptions(summary.getText().toString(), sound.copy(), null,
+            new String[] {"Customize sound", "Share"}, which -> {
+              if (which == 0) go(2);
+              else shareCurrent();
+            }));
+    box = parent;
     state = text("");
     state.setTextColor(muted);
-    if (dedicated) link("Share", this::shareCurrent);
-    else {
-      row(
-          () -> {
-            Button customize = link("Customize sound", () -> go(2));
-            customize.setTextSize(14);
-            customize.setPaintFlags(customize.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-            Button share = link("Share", this::shareCurrent);
-            share.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-            share.setTextSize(14);
-          });
-    }
     Runnable transport =
         () -> {
           play = button("Play", () -> send(this, TOGGLE));
@@ -475,7 +568,16 @@ public class MainActivity extends Activity {
         };
     if (dedicated) transport.run();
     else row(transport);
-    if (!dedicated)
+    if (!dedicated) {
+      box = new LinearLayout(this);
+      box.setGravity(Gravity.CENTER_VERTICAL);
+      parent.addView(box, -1, -2);
+      TextView quickTitle = text("Quick Sounds");
+      quickTitle.setTextSize(14);
+      quickTitle.setTypeface(Typeface.DEFAULT_BOLD);
+      if (Build.VERSION.SDK_INT >= 28) quickTitle.setAccessibilityHeading(true);
+      overflow("Edit quick sounds", () -> go(9));
+      box = parent;
       row(
           () -> {
             for (int i = 0; i < DEFAULTS.length; i++) {
@@ -488,10 +590,11 @@ public class MainActivity extends Activity {
                     showShare(label, quickRecipe(key));
                     return true;
                   });
-              quick.setMaxLines(2);
+              quick.setSingleLine(true);
               quick.setEllipsize(android.text.TextUtils.TruncateAt.END);
             }
           });
+    }
     slide(
         "App volume",
         0,
@@ -563,6 +666,54 @@ public class MainActivity extends Activity {
     change.apply();
   }
 
+  void soundOptions(String title, Sound recipe, String key, String[] actions, IntConsumer choose) {
+    String code = recipe.code();
+    List<String> labels = new ArrayList<>(Arrays.asList(actions));
+    boolean assigned = false;
+    for (int i = 0; i < DEFAULTS.length; i++)
+      if (quickRecipe(quickKey(i)).code().equals(code)) assigned = true;
+    if (!assigned) labels.add(2, "Make quick sound");
+    boolean hasQuick = !assigned;
+    dialog().setTitle(title).setItems(labels.toArray(new String[0]), (d, which) -> {
+      if (hasQuick && which == 2) replaceQuick(recipe, key);
+      else choose.accept(hasQuick && which > 2 ? which - 1 : which);
+    }).show();
+  }
+
+  String currentQuickKey(Sound recipe) {
+    String code = recipe.code();
+    if (library != null)
+      for (Library.Item item : library)
+        if (item.name.equals(source) && item.sound.code().equals(code)) return "saved:" + item.name;
+    for (Map.Entry<String, Sound> entry : Sound.presets.entrySet())
+      if (entry.getValue().code().equals(code)) return entry.getKey();
+    if (library != null)
+      for (Library.Item item : library)
+        if (item.sound.code().equals(code)) return "saved:" + item.name;
+    return null;
+  }
+
+  void replaceQuick(Sound recipe, String requested) {
+    String key = requested == null ? currentQuickKey(recipe) : requested;
+    String[] labels = new String[DEFAULTS.length];
+    for (int i = 0; i < labels.length; i++)
+      labels[i] = "Button " + (i + 1) + " · " + quickLabel(quickKey(i));
+    dialog()
+        .setTitle("Which quick sound should this replace?")
+        .setNegativeButton("Cancel", null)
+        .setItems(labels, (d, slot) -> {
+          if (key != null) assignQuick(slot, key);
+          else if (library == null) toast("Saved sounds unavailable. Button unchanged.");
+          else name(null, recipe, slot);
+        }).show();
+  }
+
+  void assignQuick(int slot, String key) {
+    prefs.edit().putString("quick." + slot, key).apply();
+    rebuild();
+    toast("Button " + (slot + 1) + " · " + quickLabel(key));
+  }
+
   void chooseQuick(int slot) {
     List<String> keys = new ArrayList<>(Sound.presets.keySet());
     if (library != null) for (Library.Item item : library) keys.add("saved:" + item.name);
@@ -603,6 +754,10 @@ public class MainActivity extends Activity {
                     })
                 .show());
     subhead("Quick sounds");
+    quickSettings();
+  }
+
+  void quickSettings() {
     hint(
         "Changing a button here does not start playback. On the player, tapping one replaces the"
             + " mix and plays it. Deleting a saved sound resets its button.");
@@ -643,19 +798,23 @@ public class MainActivity extends Activity {
 
   void sounds() {
     head("More sounds");
-    String selectedCode = sound.code();
+    hint("Tap a sound name to replace the current mix. Your timer stays in place.");
     link("Enter or scan a sound code", () -> go(7));
-    hint("Choose one sound to replace the current mix. Your timer stays in place.");
-    Sound.presets.forEach(
-        (key, v) ->
-            withShare(
-                key,
-                v,
-                () ->
-                    link(
-                        (selectedCode.equals(v.code()) ? "Current · " : "")
-                            + (key.equals(v.describe()) ? key : key + " · " + v.describe()),
-                        () -> select(key, false))));
+    saved();
+    subhead("Built-in sounds");
+    String selectedCode = sound.code();
+    Sound.presets.forEach((key, recipe) -> libraryRow(false, () -> {
+      String label = key.equals(recipe.describe()) ? key : key + " · " + recipe.describe();
+      soundName((selectedCode.equals(recipe.code()) ? "Current · " : "") + label,
+          () -> select(key, false));
+      overflow("Options for " + key, () -> soundOptions(key, recipe, key,
+          new String[] {"Edit", "Share"}, which -> {
+            if (which == 0) {
+              load(recipe, key, "");
+              go(2);
+            } else showShare(key, recipe);
+          }));
+    }));
     hint(
         "Green emphasizes the middle around 500 Hz. Grey softens the sensitive region near 3 kHz."
             + " Masking varies with your surroundings.");
@@ -732,11 +891,13 @@ public class MainActivity extends Activity {
   }
 
   void edited() {
-    choose(this, sound, "");
+    if (page == 10) updatePreview(labSound);
+    else choose(this, sound, "");
     current();
   }
 
-  void slider(String name, int[] values, int i, int lo, int hi, IntFunction<String> fmt) {
+  void slider(String name, int[] values, int i, int lo, int hi, IntFunction<String> fmt,
+      String help) {
     slide(
         name,
         lo,
@@ -746,10 +907,15 @@ public class MainActivity extends Activity {
         n -> {
           values[i] = n;
           editedInPlace();
-        });
+        }, help);
   }
 
   void editedInPlace() {
+    if (page == 10) {
+      updatePreview(labSound);
+      current();
+      return;
+    }
     title = "";
     Policy.prefs(this).edit().putString("sound", sound.code()).apply();
     if (owner != null) {
@@ -759,26 +925,175 @@ public class MainActivity extends Activity {
     current();
   }
 
-  void edit() {
-    row(
+  // Give the control and its explanation separate touch targets.
+  void helpRow(String title, String help, Runnable control) {
+    LinearLayout parent = box;
+    box = new LinearLayout(this);
+    box.setGravity(Gravity.CENTER_VERTICAL);
+    parent.addView(box, -1, -2);
+    control.run();
+    info(title, help);
+    box = parent;
+  }
+
+  // Expansion belongs to this editor visit, never to the sound.
+  static final int CLOSED = 0, AUTO = 1, MANUAL = 2;
+  int[] sections = {AUTO, 0, 0, 0, 0, 0, 0, 0};
+  boolean[] layerEffects = new boolean[8];
+  boolean mixOpen;
+
+  void resetSections() {
+    Arrays.fill(sections, CLOSED);
+    sections[0] = AUTO;
+    Arrays.fill(layerEffects, false);
+    mixOpen = false;
+  }
+
+  void removeSection(int index) {
+    for (int i = index; i < 7; i++) {
+      sections[i] = sections[i + 1];
+      layerEffects[i] = layerEffects[i + 1];
+    }
+    sections[7] = CLOSED;
+    layerEffects[7] = false;
+  }
+
+  TextView editorHeading(String label, String layer, boolean open, Runnable toggle) {
+    LinearLayout parent = box;
+    LinearLayout bar = new LinearLayout(this);
+    bar.setGravity(Gravity.CENTER_VERTICAL);
+    bar.setMinimumHeight(dp(48));
+    bar.setPadding(dp(12), 0, dp(4), 0);
+    android.graphics.drawable.GradientDrawable surface =
+        new android.graphics.drawable.GradientDrawable();
+    surface.setColor(fg);
+    surface.setCornerRadius(dp(10));
+    bar.setBackground(surface);
+    add(bar);
+    ((LinearLayout.LayoutParams) bar.getLayoutParams()).topMargin = dp(18);
+    box = bar;
+    Button heading = link((open ? "▾  " : "▸  ") + label, toggle);
+    heading.setBackgroundTintList(new ColorStateList(
+        new int[][] {{android.R.attr.state_focused}, {android.R.attr.state_pressed}, {}},
+        new int[] {primary, primary, Color.TRANSPARENT}));
+    heading.setContentDescription(label + (open ? ", expanded" : ", collapsed"));
+    heading.setTypeface(Typeface.DEFAULT_BOLD);
+    heading.setTextSize(18);
+    heading.setTextColor(bg);
+    if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+    if (layer != null) info(layer, LabHelp.LAYERS).setImageTintList(ColorStateList.valueOf(bg));
+    box = parent;
+    return heading;
+  }
+
+  String scopeHelp(String text, boolean local) {
+    return local ? text.replace("the whole mix", "this layer")
+        .replace("The whole mix", "This layer").replace("the mix", "this layer") : text;
+  }
+
+  void effects(Effects recipe, boolean local) {
+    settingRow(
+        () -> text(
+            "Equalizer · "
+                + (recipe.eq.length > 0 ? "Graphic EQ on" : "Graphic EQ off")
+                + "\nParametric bands · "
+                + recipe.bands.size()));
+    helpRow("Graphic EQ", scopeHelp(LabHelp.GRAPHIC, local), () -> button(
+        recipe.eq.length > 0 ? "Remove graphic EQ and its gains" : "Add graphic EQ",
         () -> {
-          head("Your sound");
-          Button share = link("Share", this::shareCurrent);
-          share.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+          recipe.eq = recipe.eq.length == 0 ? new int[10] : new int[0];
+          edited();
+          rebuild();
+        }));
+    IntFunction<String> db = n -> n / 10. + " dB";
+    for (int i = 0; i < recipe.eq.length; i++)
+      slider(31.25 * (1 << i) + " Hz", recipe.eq, i, -120, 120, db, scopeHelp(LabHelp.GRAPHIC_BANDS[i], local));
+    for (int[] band : recipe.bands) {
+      subhead("Band " + (recipe.bands.indexOf(band) + 1));
+      slider("Frequency", band, 0, 20, 20000, n -> n + " Hz", LabHelp.FREQUENCY);
+      slider("Gain", band, 1, -120, 120, db, scopeHelp(LabHelp.GAIN, local));
+      slider("Q", band, 2, 10, 2000, n -> "" + n / 100., LabHelp.Q);
+      button(
+          "Remove band",
+          () -> {
+            recipe.bands.remove(band);
+            edited();
+            rebuild();
+          });
+    }
+    if (recipe.bands.size() < 8)
+      helpRow("Parametric EQ", scopeHelp(LabHelp.PARAMETRIC, local), () -> button(
+          "Add parametric band",
+          () -> {
+            recipe.bands.add(new int[] {1000, 0, 100});
+            edited();
+            rebuild();
+          }));
+    settingRow(
+        () -> {
+          text(recipe.motion[0] > 0 ? "Slow pulse · On" : "Slow pulse · Off");
+          info(
+              "Slow pulse",
+              scopeHelp("The whole mix repeatedly gets quieter and returns to its level. Depth controls how"
+                  + " far the volume falls. Period is the time for one cycle. Removing the pulse"
+                  + " clears both values. The timer is independent.", local));
         });
+    button(
+        recipe.motion[0] > 0 ? "Remove slow pulse" : "Add slow pulse",
+        () -> {
+          recipe.motion = recipe.motion[0] == 0 ? new int[] {100, 8000} : new int[2];
+          edited();
+          rebuild();
+        });
+    if (recipe.motion[0] > 0) {
+      slider("Depth", recipe.motion, 0, 1, 1000, n -> n / 10. + "%", scopeHelp(LabHelp.DEPTH, local));
+      slider("Period", recipe.motion, 1, 1000, 120000, n -> n + " ms", scopeHelp(LabHelp.PERIOD, local));
+    }
+  }
+
+  void edit() {
+    boolean lab = page == 10;
+    Sound recipe = lab ? labSound : sound;
+    LinearLayout editorBox = box;
+    box = new LinearLayout(this);
+    box.setGravity(Gravity.CENTER_VERTICAL);
+    editorBox.addView(box, -1, -2);
+    head(lab ? "Sound Lab" : "Your sound");
+    if (lab) info("Sound Lab", LabHelp.LAB);
+    Button share = link("Share", lab ? () -> showShare(labSound.match(), labSound) : this::shareCurrent);
+    share.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+    share.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+    box = editorBox;
     summary = text("");
     current();
     row(
         () -> {
-          button("Save as new", () -> name(null, sound));
+          button("Save as new", () -> name(null, recipe));
           button(
-              "Revert",
+              lab ? "Start over" : "Revert",
               () -> {
-                choose(this, original, source);
-                draw();
+                Runnable reset = () -> {
+                  resetSections();
+                  if (lab) {
+                    labSound = new Sound(0);
+                    updatePreview(labSound);
+                  } else choose(this, original, source);
+                  markClean();
+                  draw();
+                };
+                if (lab ? changed() : !original.code().equals(sound.code()))
+                  confirm(lab ? "Discard your changes and start over?"
+                      : "Discard your changes and revert to the original sound?", reset);
+                else reset.run();
               });
         });
-    if (!source.isEmpty() && library != null)
+    if (lab) {
+      button("Use sound", () -> {
+        endPreview();
+        load(recipe, "", "");
+        openPage(0);
+      });
+    } else if (!source.isEmpty() && library != null)
       for (Library.Item i : library)
         if (i.name.equals(source))
           button(
@@ -813,11 +1128,18 @@ public class MainActivity extends Activity {
       hint(
           "12 dB/octave Butterworth cutoffs. Graphic bands use Q 1.4. Green adds 12 dB at 500 Hz,"
               + " grey cuts 10 dB at 3 kHz. Tone blends neighboring colors.");
-    for (int[] l : sound.layers) {
-      String prefix = "Layer " + (sound.layers.indexOf(l) + 1) + " · ";
-      subhead(prefix + Sound.COLORS[l[0]]);
-      TextView layerTitle = (TextView) box.getChildAt(box.getChildCount() - 1);
-      button(
+    for (int[] l : recipe.layers) {
+      int index = recipe.layers.indexOf(l);
+      String layer = "Layer " + (index + 1);
+      String prefix = layer + " · ";
+      boolean open = sections[index] != CLOSED;
+      TextView layerTitle = editorHeading(prefix + Sound.COLORS[l[0]], layer, open, () -> {
+        sections[index] = open ? CLOSED : MANUAL;
+        rebuild();
+      });
+      layerTitle.setTag("layer" + index);
+      if (!open) continue;
+      helpRow("Layer color", LabHelp.COLOR, () -> button(
           "Change color",
           () ->
               dialog()
@@ -832,9 +1154,9 @@ public class MainActivity extends Activity {
                         edited();
                         rebuild();
                       })
-                  .show());
+                  .show()));
       settingSwitch(
-          "Mute layer " + (sound.layers.indexOf(l) + 1),
+          "Mute layer " + (recipe.layers.indexOf(l) + 1),
           "Silence only this layer. Unmuting restores its level and filters. Other layers continue"
               + " to play.",
           l[7] == 1,
@@ -843,10 +1165,9 @@ public class MainActivity extends Activity {
             edited();
             rebuild();
           });
-      slider("Layer level", l, 6, 0, 1000, n -> n / 10. + "%");
+      slider("Layer level", l, 6, 0, 1000, n -> n / 10. + "%", LabHelp.LEVEL);
       int pos =
           Math.max(0, Math.min(200, new int[] {100, 50, 0, 50, 150, 200, 100}[l[0]] + l[1] - 50));
-      hint("Brown → Pink → White → Blue → Violet");
       SeekBar[] toneControls = new SeekBar[2];
       slide(
           "Continuous color",
@@ -858,11 +1179,13 @@ public class MainActivity extends Activity {
             int base = Math.min(4, n / 50);
             l[0] = new int[] {2, 1, 0, 4, 5}[base];
             l[1] = 50 + n % 50;
-            layerTitle.setText(prefix + Sound.COLORS[l[0]]);
+            layerTitle.setText("▾  " + prefix + Sound.COLORS[l[0]]);
+            layerTitle.setContentDescription(prefix + Sound.COLORS[l[0]] + ", expanded");
             toneControls[1].setProgress(l[1]);
             editedInPlace();
-          });
+          }, LabHelp.CONTINUOUS);
       toneControls[0] = (SeekBar) box.getChildAt(box.getChildCount() - 1);
+      hint("Move the Continuous color slider left for a deeper sound (Brown) or right for a brighter sound (Violet).");
       slide(
           "Fine tone",
           0,
@@ -873,11 +1196,8 @@ public class MainActivity extends Activity {
             l[1] = n;
             toneControls[0].setProgress(new int[] {100, 50, 0, 50, 150, 200, 100}[l[0]] + n - 50);
             editedInPlace();
-          });
+          }, LabHelp.FINE);
       toneControls[1] = (SeekBar) box.getChildAt(box.getChildCount() - 1);
-      hint(
-          "Raise the high-pass to trim rumble. Lower the low-pass to soften hiss. Zero turns a"
-              + " filter off.");
       IntFunction<String> cutoff =
           n -> n == 0 ? "Off" : details ? Math.round(Engine.hz(n)) + " Hz" : n + " / 120";
       for (int i = 2; i <= 3; i++) {
@@ -896,96 +1216,55 @@ public class MainActivity extends Activity {
                 l[k] = n;
                 editedInPlace();
               }
-            });
+            }, k == 2 ? LabHelp.HIGH : LabHelp.LOW);
       }
-      slider("Stereo width", l, 4, 0, 15, n -> n == 0 ? "Mono" : n + " / 15");
+      slider("Stereo width", l, 4, 0, 15, n -> n == 0 ? "Mono" : n + " / 15", LabHelp.WIDTH);
       slider(
           "Balance",
           l,
           5,
           0,
           14,
-          n -> n == 7 ? "Center" : (n < 7 ? "Left " : "Right ") + Math.abs(n - 7));
-      if (sound.layers.size() > 1)
+          n -> n == 7 ? "Center" : (n < 7 ? "Left " : "Right ") + Math.abs(n - 7), LabHelp.BALANCE);
+      Effects fx = recipe.local.computeIfAbsent(l, key -> new Effects());
+      String effectLabel = fx.present() ? "Layer effects · On" : "Layer effects";
+      Button effectsButton = button((layerEffects[index] ? "▾  " : "▸  ") + effectLabel, () -> {
+        layerEffects[index] = !layerEffects[index];
+        rebuild();
+      });
+      effectsButton.setContentDescription(effectLabel + (layerEffects[index] ? ", expanded" : ", collapsed"));
+      if (layerEffects[index]) effects(fx, true);
+      if (recipe.layers.size() > 1)
         button(
             "Remove layer",
             () -> {
-              sound.layers.remove(l);
+              removeSection(index);
+              recipe.local.remove(l);
+              recipe.layers.remove(l);
               edited();
               rebuild();
             });
     }
-    if (sound.layers.size() < 8)
-      button(
+    if (recipe.layers.size() < 8)
+      helpRow("Add layer", LabHelp.ADD, () -> button(
           "Add layer",
           () -> {
-            sound.layers.add(new Sound(1).layers.get(0));
+            for (int i = 0; i < sections.length; i++)
+              if (sections[i] == AUTO) sections[i] = CLOSED;
+            int next = recipe.layers.size();
+            sections[next] = AUTO;
+            recipe.layers.add(new Sound(1).layers.get(0));
             edited();
-            rebuild();
-          });
-    settingRow(
-        () -> {
-          text(
-              "Equalizer · "
-                  + (sound.eq.length > 0 ? "Graphic EQ on" : "Graphic EQ off")
-                  + "\nParametric bands · "
-                  + sound.bands.size());
-          info(
-              "Equalizer",
-              "Graphic EQ changes ten fixed frequency ranges. Each parametric band changes a"
-                  + " frequency you choose. A higher Q narrows that range. Both types can work"
-                  + " together on the whole mix. Removing a band clears its settings.");
-        });
-    button(
-        sound.eq.length > 0 ? "Remove graphic EQ and its gains" : "Add graphic EQ",
-        () -> {
-          sound.eq = sound.eq.length == 0 ? new int[10] : new int[0];
-          edited();
-          rebuild();
-        });
-    IntFunction<String> db = n -> n / 10. + " dB";
-    for (int i = 0; i < sound.eq.length; i++)
-      slider(31.25 * (1 << i) + " Hz", sound.eq, i, -120, 120, db);
-    for (int[] band : sound.bands) {
-      slider("Frequency", band, 0, 20, 20000, n -> n + " Hz");
-      slider("Gain", band, 1, -120, 120, db);
-      slider("Q", band, 2, 10, 2000, n -> "" + n / 100.);
-      button(
-          "Remove band",
-          () -> {
-            sound.bands.remove(band);
-            edited();
-            rebuild();
-          });
-    }
-    if (sound.bands.size() < 8)
-      button(
-          "Add parametric band",
-          () -> {
-            sound.bands.add(new int[] {1000, 0, 100});
-            edited();
-            rebuild();
-          });
-    settingRow(
-        () -> {
-          text(sound.motion[0] > 0 ? "Slow pulse · On" : "Slow pulse · Off");
-          info(
-              "Slow pulse",
-              "The whole mix repeatedly gets quieter and returns to its level. Depth controls how"
-                  + " far the volume falls. Period is the time for one cycle. Removing the pulse"
-                  + " clears both values. The timer is independent.");
-        });
-    button(
-        sound.motion[0] > 0 ? "Remove slow pulse" : "Add slow pulse",
-        () -> {
-          sound.motion = sound.motion[0] == 0 ? new int[] {100, 8000} : new int[2];
-          edited();
-          rebuild();
-        });
-    if (sound.motion[0] > 0) {
-      slider("Depth", sound.motion, 0, 1, 1000, n -> n / 10. + "%");
-      slider("Period", sound.motion, 1, 1000, 120000, n -> n + " ms");
-    }
+            draw();
+            View added = root.findViewWithTag("layer" + next);
+            scroll.post(() -> scroll.scrollTo(0, ((View) added.getParent()).getTop()));
+          }));
+    editorHeading("Whole mix", null, mixOpen, () -> {
+      mixOpen = !mixOpen;
+      rebuild();
+    });
+    if (mixOpen) effects(recipe, false);
+    if (lab) return;
     settingSwitch(
         "Live spectrum",
         "Show relative frequency levels from the generated sound during playback. This display does"
@@ -1066,7 +1345,7 @@ public class MainActivity extends Activity {
   }
 
   // Keep help independent of the control so reading a description never applies a change.
-  void info(String title, String explanation) {
+  ImageButton info(String title, String explanation) {
     ImageButton b =
         iconAction(
             R.drawable.ic_info,
@@ -1079,6 +1358,7 @@ public class MainActivity extends Activity {
                     .show());
     b.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
     b.setImageTintList(ColorStateList.valueOf(primary));
+    return b;
   }
 
   void settingRow(Runnable content) {
@@ -1370,12 +1650,21 @@ public class MainActivity extends Activity {
   }
 
   void name(Library.Item old, Sound value) {
+    name(old, value, -1);
+  }
+
+  void name(Library.Item old, Sound value, int slot) {
     if (library == null) return;
     AlertDialog.Builder editor = dialog();
+    if (slot >= 0) editor.setMessage("Save this mix with a name to use it on button " + (slot + 1) + ".");
+    else if (old == null)
+      editor.setMessage("Choose a name for this sound. To keep a separate copy, select it in"
+          + " More sounds and choose Export backup file from the menu beside Select all.");
     EditText e = new EditText(editor.getContext());
+    e.setHint("Sound name");
     if (old != null) e.setText(old.name);
     editor
-        .setTitle(old == null ? "Save as new" : "Rename")
+        .setTitle(old == null ? "Save current sound" : "Rename")
         .setView(e)
         .setNegativeButton("Cancel", null)
         .setPositiveButton(
@@ -1388,7 +1677,19 @@ public class MainActivity extends Activity {
                     toast("Choose a different name.");
                     return;
                   }
-                replace(old, new Library.Item(n, value.copy(), old != null && old.pinned));
+                Library.Item item = new Library.Item(n, value.copy(), old != null && old.pinned);
+                if (slot < 0 && page != 10) replace(old, item);
+                else {
+                  List<Library.Item> next = new ArrayList<>(library);
+                  next.add(item);
+                  if (commit(next)) {
+                    if (slot >= 0) assignQuick(slot, "saved:" + n);
+                    else {
+                      markClean();
+                      toast("Saved " + n);
+                    }
+                  }
+                }
               } catch (Exception bad) {
                 toast("Use 1 to 160 characters.");
               }
@@ -1416,19 +1717,48 @@ public class MainActivity extends Activity {
       if (page == 2 || old == null) {
         source = next.name;
         original = next.sound.copy();
+        markClean();
       } else if (source.equals(old.name)) source = next.name;
       selected.clear();
       rebuild();
     }
   }
 
+  void restoreFile() {
+    dialog()
+        .setTitle("Restore sounds from backup file")
+        .setMessage("Choose a JSON file made with Export backup file. Preview the sounds and pins"
+            + " before adding them. Keep both or skip matching names. Unnamed sounds get numbered"
+            + " names. Playback and settings stay unchanged.")
+        .setNegativeButton("Cancel", null)
+        .setPositiveButton("Choose file", (d, which) ->
+            startActivityForResult(
+                new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .setType("*/*")
+                    .addCategory(Intent.CATEGORY_OPENABLE),
+                2))
+        .show();
+  }
+
   void saved() {
-    head("Saved sounds");
+    libraryRow(false, () -> {
+      TextView heading = text("Saved sounds");
+      heading.setTypeface(Typeface.DEFAULT_BOLD);
+      if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+      if (library != null) overflow("Saved sounds options", () ->
+          dialog().setTitle("Saved sounds")
+              .setItems(new String[] {"Save current sound", "Restore sounds from backup file"},
+                  (d, which) -> {
+                    if (which == 0) name(null, sound.copy());
+                    else restoreFile();
+                  })
+              .setNegativeButton("Cancel", null)
+              .show());
+    });
     if (library == null) {
       text("Library unavailable.");
       return;
     }
-    button("Save current as new", () -> name(null, sound));
     if (removed != null)
       button(
           "Recover " + removed.name,
@@ -1438,110 +1768,135 @@ public class MainActivity extends Activity {
               rebuild();
             }
           });
-    button(
-        "Restore JSON file",
-        () ->
-            startActivityForResult(
-                new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .setType("*/*")
-                    .addCategory(Intent.CATEGORY_OPENABLE),
-                2));
-    if (library.isEmpty()) return;
-    button(
-        "Select all",
-        () -> {
-          for (Library.Item i : library) selected.add(i.name);
-          rebuild();
-        });
-    row(
-        () -> {
-          button("Export JSON", () -> export(false));
-          button("Library QR", () -> export(true));
-        });
+    if (library.isEmpty()) {
+      hint("No saved sounds yet.");
+      return;
+    }
+    CheckBox all = libraryCheck("Select all", selected.size() == library.size());
+    all.setOnClickListener(v -> {
+      selected.clear();
+      if (all.isChecked()) for (Library.Item item : library) selected.add(item.name);
+      rebuild();
+    });
+    libraryRow(true, () -> {
+      all.setTypeface(Typeface.DEFAULT_BOLD);
+      add(all);
+      overflow("Selected sounds", () ->
+          dialog().setTitle("Selected sounds · " + selected.size())
+              .setItems(new String[] {"Export backup file", "Library QR code"}, (d, which) -> {
+                List<Library.Item> items = new ArrayList<>();
+                for (Library.Item item : library)
+                  if (selected.contains(item.name)) items.add(item);
+                export(items, which == 1);
+              }).show());
+    });
     for (boolean pin : new boolean[] {true, false})
       for (Library.Item i : library)
-        if (i.pinned == pin) {
-          withShare(i.name, i.sound, () -> subhead((pin ? "Pinned · " : "") + i.name));
-          CheckBox include = new CheckBox(this);
-          include.setText("Include in export");
-          include.setTextColor(fg);
-          include.setButtonTintList(ColorStateList.valueOf(primary));
-          include.setMinHeight(dp(48));
-          include.setChecked(selected.contains(i.name));
-          include.setOnCheckedChangeListener(
-              (v, checked) -> {
-                if (checked) selected.add(i.name);
-                else selected.remove(i.name);
-              });
+        if (i.pinned == pin) libraryRow(false, () -> {
+          CheckBox include = libraryCheck("", selected.contains(i.name));
+          include.setContentDescription("Select " + i.name + " for backup");
+          include.setOnCheckedChangeListener((v, checked) -> {
+            if (checked) selected.add(i.name);
+            else selected.remove(i.name);
+            all.setChecked(selected.size() == library.size());
+          });
           add(include);
-          row(
-              () -> {
-                button(
-                    "Load",
-                    () -> {
-                      load(i.sound, i.name, i.name);
-                      go(0);
-                    });
-                button(
-                    "Edit",
-                    () -> {
-                      load(i.sound, i.name, i.name);
-                      go(2);
-                    });
-                button(
-                    i.name.equals(managing) ? "Less" : "Manage",
-                    () -> {
-                      managing = i.name.equals(managing) ? "" : i.name;
-                      rebuild();
-                    });
-              });
-          if (!i.name.equals(managing)) continue;
-          button("Rename", () -> name(i, i.sound));
-          row(
-              () -> {
-                button(
-                    pin ? "Unpin" : "Pin",
-                    () -> replace(i, new Library.Item(i.name, i.sound, !pin)));
-                button(
-                    "Duplicate",
-                    () -> {
-                      if (commit(Library.merge(library, Collections.singletonList(i), false)))
-                        rebuild();
-                    });
-                button(
-                    "Delete",
-                    () ->
-                        confirm(
-                            "Delete "
-                                + i.name
-                                + "? Recover the last deletion until you leave this activity."
-                                + " Outside copies remain.",
-                            () -> {
-                              List<Library.Item> next = new ArrayList<>(library);
-                              next.remove(i);
-                              if (commit(next)) {
-                                renameQuick(i.name, null);
-                                removed = i;
-                                selected.remove(i.name);
-                                if (i.name.equals(source)) source = "";
-                                rebuild();
-                              }
-                            }));
-              });
-        }
+          include.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
+          soundName((pin ? "Pinned · " : "") + i.name, () -> {
+            load(i.sound, i.name, i.name);
+            go(0);
+          });
+          overflow("Options for " + i.name, () -> savedOptions(i));
+        });
   }
 
-  void export(boolean qr) {
-    List<Library.Item> items = new ArrayList<>();
-    for (Library.Item i : library) if (selected.contains(i.name)) items.add(i);
+  void soundName(String label, Runnable chooseSound) {
+    Button name = link(label, chooseSound);
+    name.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+    name.setMinHeight(dp(52));
+  }
+
+  CheckBox libraryCheck(String title, boolean checked) {
+    CheckBox check = new CheckBox(this);
+    check.setText(title);
+    check.setTextColor(fg);
+    check.setButtonTintList(ColorStateList.valueOf(primary));
+    check.setMinHeight(dp(48));
+    check.setChecked(checked);
+    return check;
+  }
+
+  void libraryRow(boolean header, Runnable content) {
+    LinearLayout parent = box;
+    LinearLayout line = new LinearLayout(this);
+    line.setGravity(Gravity.CENTER_VERTICAL);
+    if (header) line.setBackgroundColor(soft);
+    parent.addView(line, -1, -2);
+    box = line;
+    content.run();
+    box = parent;
+    View divider = new View(this);
+    divider.setBackgroundColor(muted);
+    divider.setAlpha(0.25f);
+    parent.addView(divider, -1, dp(1));
+  }
+
+  void overflow(String title, Runnable action) {
+    Button more = link("…", action);
+    more.setGravity(Gravity.CENTER);
+    more.setContentDescription(title);
+    more.setTooltipText(title);
+    more.setPadding(0, 0, 0, 0);
+    more.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
+  }
+
+  void savedOptions(Library.Item i) {
+    String[] choices = {"Edit", "Share", "Export backup file", "Rename",
+        i.pinned ? "Unpin" : "Pin", "Duplicate", "Delete"};
+    soundOptions(i.name, i.sound, "saved:" + i.name, choices, which -> {
+      switch (which) {
+        case 0 -> {
+          load(i.sound, i.name, i.name);
+          go(2);
+        }
+        case 1 -> showShare(i.name, i.sound);
+        case 2 -> export(Collections.singletonList(i), false);
+        case 3 -> name(i, i.sound);
+        case 4 -> replace(i, new Library.Item(i.name, i.sound, !i.pinned));
+        case 5 -> {
+          if (commit(Library.merge(library, Collections.singletonList(i), false))) rebuild();
+        }
+        case 6 -> confirm(
+            "Delete "
+                + i.name
+                + "? Recover the last deletion until you leave this activity."
+                + " Outside copies remain.",
+            () -> {
+              List<Library.Item> next = new ArrayList<>(library);
+              next.remove(i);
+              if (commit(next)) {
+                renameQuick(i.name, null);
+                removed = i;
+                selected.remove(i.name);
+                if (i.name.equals(source)) source = "";
+                rebuild();
+              }
+            });
+      }
+    });
+  }
+
+  void export(List<Library.Item> items, boolean qr) {
     if (items.isEmpty()) {
       toast("Select saved sounds first.");
       return;
     }
+    List<String> names = new ArrayList<>();
+    for (Library.Item item : items) names.add(item.name);
     dialog()
-        .setTitle(items.size() + " sounds · " + String.join(", ", selected))
+        .setTitle((qr ? "Library QR code" : "Export backup file") + " · " + items.size())
         .setMessage(
-            "Includes recipes and pins only unless you include names. No preferences. Readable by"
+            String.join(", ", names) + "\n\nIncludes recipes and pins only unless you include names. No preferences. Readable by"
                 + " anyone with a copy. Providers may sync files. You cannot revoke shared copies.")
         .setNegativeButton("Cancel", null)
         .setNeutralButton("Omit names", (d, i) -> write(items, false, qr))
@@ -1635,12 +1990,12 @@ public class MainActivity extends Activity {
       copyRow("Sound code", code, true);
       if (!base.isEmpty()) copyRow("Web player link", payload, false);
       hint(
-          (base.isEmpty() ? "Share sends the sound code. " : "Share sends the web player link. ")
+          (base.isEmpty() ? "Share and QR use the sound code. " : "Share and QR use the web player link. ")
               + "Anyone with a copy can recreate the sound. The name, timer and volume stay here."
               + " Copies cannot be revoked.");
       row(
           () -> {
-            button("QR", () -> showQr(Collections.singletonList(code), 0));
+            button("QR", () -> showQr(Collections.singletonList(payload), 0));
             iconAction(
                 R.drawable.ic_share,
                 base.isEmpty() ? "Share sound code" : "Share web player link",
@@ -1722,7 +2077,27 @@ public class MainActivity extends Activity {
 
   void codes() {
     head("Import sound");
-    codeInput = input("Paste a code, link or QR part", draft);
+    codeInput = input("Type a code or paste a link or QR part", draft);
+    codeInput.addTextChangedListener(new android.text.TextWatcher() {
+      private boolean forwardDelete;
+
+      public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+        forwardDelete = count == 1 && after == 0 && start == codeInput.getSelectionStart();
+      }
+
+      public void onTextChanged(CharSequence text, int start, int before, int count) {}
+
+      public void afterTextChanged(android.text.Editable text) {
+        String raw = text.toString(), grouped = Sound.groupEntry(raw);
+        if (raw.equals(grouped)) return;
+        int end = Math.max(0, android.text.Selection.getSelectionEnd(text));
+        int n = raw.substring(0, end).replace("_", "").length();
+        int cursor = raw.equalsIgnoreCase(grouped) ? end : n + Math.max(0, n - 1) / 4;
+        if (forwardDelete && cursor < grouped.length() && grouped.charAt(cursor) == '_') cursor++;
+        text.replace(0, text.length(), grouped);
+        android.text.Selection.setSelection(text, cursor);
+      }
+    });
     button("Preview import", () -> accept(codeInput.getText().toString()));
     hint("Scan locally with the camera. No images saved.");
     button("Scan QR", () -> startActivityForResult(new Intent(this, Scan.class), 3));
@@ -1767,7 +2142,7 @@ public class MainActivity extends Activity {
                 "View settings",
                 () ->
                     dialog()
-                        .setTitle("Sound code v1")
+                        .setTitle("Sound settings")
                         .setMessage(next.json())
                         .setPositiveButton("Close", null)
                         .show());
@@ -1785,9 +2160,11 @@ public class MainActivity extends Activity {
           .setPositiveButton(
               "Load",
               (d, which) -> {
-                send(this, STOP);
-                load(next, "", "");
-                go(2);
+                guard(true, () -> {
+                  send(this, STOP);
+                  load(next, "", "");
+                  openPage(2);
+                });
               })
           .show();
     } catch (Exception e) {
@@ -1835,7 +2212,7 @@ public class MainActivity extends Activity {
   }
 
   void restore(List<Library.Item> incoming, boolean skip) {
-    if (commit(Library.merge(library, incoming, skip))) go(6);
+    if (commit(Library.merge(library, incoming, skip))) go(1);
   }
 
   protected void onActivityResult(int request, int result, Intent data) {

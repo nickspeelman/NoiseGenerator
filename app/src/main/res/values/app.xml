@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">Underscore</string>
-  <string name="base_url" translatable="false"></string>
+  <string name="base_url" translatable="false">https://underscore.nickspeelman.com/</string>
   <string name="current_selection">Current · %1$s</string>
   <string name="restore_scope">Recipes and pins only. Preferences stay unchanged.</string>
   <string name="quick">Deep Sleep</string>

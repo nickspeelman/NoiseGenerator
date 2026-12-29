@@ -1,11 +1,12 @@
 const prefix = "noise-" + self.registration.scope + "-",
-  cache = prefix + "alpha7";
+  cache = prefix + "alpha26";
 const files = [
   "./",
   "index.html",
   "launch.js",
   "style.css",
   "player.mjs",
+  "lab-help.mjs",
   "engine.mjs",
   "worklet.mjs",
   "sound.mjs",

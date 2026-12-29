@@ -2,9 +2,21 @@
 
 A local noise player for Android and the browser. Underscore is a working display name. The folder, app ID, codes and saved data are independent of it. This is a development alpha.
 
-The bottom tray opens **Player**, **More sounds**, **Saved sounds** and **Settings**. Tap **Customize sound** beside the current sound to edit or compare it. **Share** opens a modal. The connected-dots icon opens the system share sheet with the web player URL and sound code in its fragment. The overlapping-sheets icon copies the adjacent code or link. The web player also shows a copy icon beside the current code and in the import preview. Android shares the raw code until a public HTTPS address is configured. Localhost links only work on the same device with the local server running. You can also share from a preset, saved entry, quick sound setting or import preview without loading it. The editor shares your live adjustments. On Android, long-press a quick button to share it directly. Privacy is inside Settings.
+Simple sound codes keep their original spelling. Extended codes start with 9 or, for sounds with per-layer effects, A. Both players still read the old longer codes starting with 8 and shorten them on re-sharing. Recipients using older players need an update for the new codes.
 
-Choose **Settings → Quick sounds** to change any of the three player buttons to a preset or saved sound. Tapping a quick button starts playback. Changing an assignment leaves playback alone. Reset restores White, Pink and Brown. On the web, file transfer is under **Saved sounds → Backup and restore**.
+The bottom tray opens **Player**, **More sounds**, **Sound Lab** and **Settings**. The **…** menu beside the current name offers **Customize sound** for live editing and **Share** for the code, link and QR.
+
+**Sound Lab** starts with one neutral white noise layer on each visit. Open the ⓘ beside the title for a starting example or beside a control to see how it affects the sound. The explanations work offline and leave the mix unchanged. **Preview sound** lets you hear edits as you make them. **Stop preview** returns to your previous mix or silence. The timer keeps counting down. **Save as new** stores a copy in More sounds. **Use sound** applies the draft and keeps the player’s prior playback state. **Start over** returns to white noise.
+
+**Layer 1** opens first. Tap a layer heading to expand or collapse it. Adding a layer opens it and closes the previous automatically opened layer. Layers you open yourself stay open. Expand **Layer effects** to adjust graphic EQ, parametric EQ or slow pulse on that layer alone. Expand **Whole mix** below Add layer to apply those effects to the combined sound.
+
+Leaving a changed draft asks whether to keep editing or discard it. In **Customize sound**, **Keep changes** keeps the edited mix on the player without overwriting your saved sound. **Discard changes** restores the mix from when you opened the editor or last saved. Save important drafts before closing the app or tab. Browsers can skip the exit warning, especially on mobile.
+
+The player and library **…** menus offer **Make quick sound** when the exact recipe is absent from all three buttons. Pick a button to replace or choose **Cancel**. An unsaved mix needs a name before the assignment changes.
+
+**Share** opens a modal. The connected-dots icon opens the system share sheet with the web player URL and sound code in its fragment. The overlapping-sheets icon copies the adjacent code or link. The web player also shows a copy icon beside the current code and in the import preview. Android shares https://underscore.nickspeelman.com/ with the recipe in #s=CODE. Single-sound QR uses the same link. Opening a link previews the recipe. Choose Load, then Play. Localhost links only work on the same device with the local server running. You can also share from a preset, saved entry, quick sound setting or import preview without loading it. The editor shares your live adjustments. On Android, long-press a quick button to share it directly. Privacy is inside Settings.
+
+Choose **…** beside **Quick Sounds** above the three player buttons or **Settings → Quick sounds** to change any of the three player buttons to a preset or saved sound. Tapping a quick button starts playback. Changing an assignment leaves playback alone. Reset restores White, Pink and Brown. In **More sounds**, tap a saved or built-in sound name to choose it and return to Player. The timer stays in place. Use **…** for Edit or Share. Saved sounds also offer file export, rename, pin, duplicate and delete. For a group, check rows or use **Select all**, then open the header **…** menu for **Export backup file** or **Library QR code**. Open **…** beside **Saved sounds** for **Save current sound** or **Restore sounds from backup file**. The dialogs explain storage and backup options. Review a backup before adding its sounds.
 
 ## Playback presets on Android
 
@@ -39,7 +51,7 @@ Serve only [web](web/index.html) from a static server. From the root
 
     python -m http.server 8080 --bind 127.0.0.1 --directory web
 
-Open [the local player](http://127.0.0.1:8080/) in a current browser. Use HTTPS or loopback with JavaScript MIME types for mjs. Open **Share → Enter a sound code** on the player. Enter 55G1_PWQW, preview, load, then Play. Change the balance to one step left to get 55G1_PWPX. Preview that code on Android. Open **Settings** and wait for the offline confirmation before disconnecting. No production URL is configured. To rebrand, change app_name in values/app.xml, the browser title, and the web manifest labels.
+Open [the local player](http://127.0.0.1:8080/) in a current browser. Use HTTPS or loopback with JavaScript MIME types for mjs. Open **More sounds → Enter a sound code**. Type 55g1pwqw (the field displays 55G1_PWQW automatically), preview, load, then Play. Change the balance to one step left to get 55G1_PWPX. Preview that code on Android. Open **Settings** and wait for the offline confirmation before disconnecting. See [Android link setup](docs/APP-LINKS.md) for domain verification. To rebrand, change app_name in values/app.xml, the browser title, and the web manifest labels.
 
 ## Verification
 

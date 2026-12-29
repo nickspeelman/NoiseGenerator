@@ -16,6 +16,34 @@ public class Playback extends Service {
   static final Deadline deadline = new Deadline();
   static Playback owner;
   static Sound sound;
+  private static final String PREVIEW = "preview";
+  static Sound previewSound;
+  private static boolean wasPlaying, wasPaused;
+
+  static void startPreview(Context context, Sound draft) {
+    wasPlaying = playing;
+    wasPaused = paused;
+    previewSound = draft;
+    send(context, PREVIEW);
+  }
+
+  static void endPreview() {
+    if (previewSound == null) return;
+    previewSound = null;
+    if (owner == null || owner.stopping || !playing) return;
+    if (wasPlaying) {
+      owner.engine.set(sound);
+      owner.publish();
+    } else if (wasPaused) owner.pause(false, "");
+    else owner.finishPlayback("", false);
+  }
+
+  static void updatePreview(Sound draft) {
+    if (previewSound == null) return;
+    previewSound = draft;
+    if (owner != null && playing) owner.engine.set(draft);
+  }
+
   static String title = "", reason = "", route = "";
   static volatile boolean playing, paused;
   static volatile int volume;
@@ -34,6 +62,7 @@ public class Playback extends Service {
   }
 
   static void choose(Context c, Sound s, String label) {
+    endPreview();
     sound = s.copy();
     title = label;
     Policy.prefs(c).edit().putString("sound", sound.code()).apply();
@@ -60,6 +89,7 @@ public class Playback extends Service {
     try {
       c.startForegroundService(new Intent(c, Playback.class).setAction(action));
     } catch (RuntimeException denied) {
+      previewSound = null;
       reason = "Android blocked background playback. Open the player to try again.";
     }
   }
@@ -201,6 +231,18 @@ public class Playback extends Service {
       pause(false, "");
       return;
     }
+    if (PREVIEW.equals(action)) {
+      // A delayed foreground-service start may arrive after the editor closed.
+      if (previewSound == null) {
+        if (!playing && !paused) finishPlayback("", false);
+        return;
+      }
+      if (playing) {
+        engine.set(previewSound);
+        publish();
+        return;
+      }
+    }
     if (SLEEP.equals(action)) choose(this, Sound.presets.get("Deep Sleep"), "Deep Sleep");
     if (playing) return;
     if (left() <= 0) {
@@ -214,7 +256,7 @@ public class Playback extends Service {
       pause(false, "Audio focus unavailable.");
       return;
     }
-    engine.set(sound);
+    engine.set(previewSound != null ? previewSound : sound);
     reason = "";
     paused = false;
     playing = true;
@@ -278,6 +320,11 @@ public class Playback extends Service {
   }
 
   void pause(boolean automatic, String why) {
+    if (previewSound != null) {
+      previewSound = null;
+      engine.set(sound);
+      automatic = automatic && wasPlaying;
+    }
     resume = automatic;
     playing = false;
     paused = true;
@@ -291,10 +338,15 @@ public class Playback extends Service {
   }
 
   void finishPlayback(String why) {
+    finishPlayback(why, true);
+  }
+
+  void finishPlayback(String why, boolean clearTimer) {
+    previewSound = null;
     playing = paused = resume = duck = false;
     reason = why;
     route = "";
-    deadline.clear();
+    if (clearTimer) deadline.clear();
     abandon();
     if (wake.isHeld()) wake.release();
     stopping = true;
@@ -308,7 +360,7 @@ public class Playback extends Service {
 
   Notification notification() {
     int[] p = Policy.get(this, true);
-    String label = Policy.names(p) && !title.isEmpty() ? title : "Noise";
+    String label = previewSound == null && Policy.names(p) && !title.isEmpty() ? title : "Noise";
     session.setMetadata(
         new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, label).build());
     session.setPlaybackState(
@@ -427,6 +479,7 @@ public class Playback extends Service {
   public void onDestroy() {
     done = true;
     owner = null;
+    previewSound = null;
     playing = paused = resume = false;
     route = "";
     abandon();

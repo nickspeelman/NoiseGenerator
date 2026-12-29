@@ -1,4 +1,12 @@
 import { Mix } from "./engine.mjs";
+
+// Leave the quiet end unchanged. Round boosted peaks before the output clips.
+function output(x) {
+  const excess = Math.abs(x) - 0.7;
+  if (excess <= 0) return x;
+  return Math.sign(x) * (0.7 + 0.3 * Math.tanh(excess / 0.3));
+}
+
 class Noise extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -12,7 +20,8 @@ class Noise extends AudioWorkletProcessor {
           sampleRate,
           (Math.random() * 4294967296) | 0,
         );
-      this.level = data.level;
+      const extra = Math.max(0, (data.level - 0.25) / 0.75);
+      this.level = data.level + 2 * extra * extra;
       this.end = data.end;
       this.fade = data.fade;
       if (data.run && !this.run) this.attack = 0;
@@ -35,7 +44,7 @@ class Noise extends AudioWorkletProcessor {
       ? this.level *
         Math.max(0, Math.min(1, remaining / this.fade, this.attack))
       : 0;
-    const speed = 40 / sampleRate;
+    const speed = (40 * Math.max(1, this.level, this.gain)) / sampleRate;
     if (this.run)
       this.attack = Math.min(
         1,
@@ -52,8 +61,8 @@ class Noise extends AudioWorkletProcessor {
         this.blend += 25 / sampleRate;
       }
       this.gain += Math.max(-speed, Math.min(speed, target - this.gain));
-      l[i] = a * this.gain;
-      r[i] = b * this.gain;
+      l[i] = output(a * this.gain);
+      r[i] = output(b * this.gain);
     }
     if (
       !this.gain &&

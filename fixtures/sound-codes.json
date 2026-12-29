@@ -1,6 +1,11 @@
 {
-  "status": "Revision 1 interoperability fixtures",
+  "status": "Revision 1 and 2 interoperability fixtures",
   "valid": [
+    {
+      "label": "layer EQ and pulse left, unprocessed right, whole mix pulse",
+      "recipe": [2,[[2,50,0,0,0,0,1000,0,[0,0,0,50,0,0,0,0,0,0],[[800,-50,100]],[700,2500]],[0,50,0,0,0,14,1000,0]],[],[],[100,8000]],
+      "code": "A438_4107_G683_X0CE_6N00_6826_1JAY_09RG_6"
+    },
     {
       "label": "white",
       "recipe": [
@@ -284,7 +289,8 @@
           0
         ]
       ],
-      "code": "8BCR_JRPT_V68P_3AC1_C60P_30B1_G5GV_JRDS_G60P_30Q9_CBCR_2RD9_G5GR_2RC1_C60P_3EB1_K60R_2RC2_XBMP_5PQ9_CBDE_JRPS_G5GR_5TQ8_0"
+      "code": "9418_3BRG_19C0_Y",
+      "legacy": "8BCR_JRPT_V68P_3AC1_C60P_30B1_G5GV_JRDS_G60P_30Q9_CBCR_2RD9_G5GR_2RC1_C60P_3EB1_K60R_2RC2_XBMP_5PQ9_CBDE_JRPS_G5GR_5TQ8_0"
     },
     {
       "label": "EQ, modulation and a muted layer",
@@ -336,7 +342,247 @@
           12000
         ]
       ],
-      "code": "8BCR_JRPT_V64P_38E1_C60P_3JC1_C70P_3GB1_R6WT_JRC2_X5HD_K6B1_N60P_3AB1_R6MP_32D9_C6MP_32CH_N5GR_NTQ9_CBCR_2RC1_C64R_2RCH_G5GR_2RB9_N5GR_2RC1_C60P_30Q9_CBDD_K2CH_G60P_2TCH_N5GW_K0QA_X5HD_K2C1_G5GR_K4C1_G61E_NTW"
+      "code": "9676_R6TR_RXNN_M5TQ_YP7V_K0P6_5SG1_5GBW_5M68_5VG0_4",
+      "legacy": "8BCR_JRPT_V64P_38E1_C60P_3JC1_C70P_3GB1_R6WT_JRC2_X5HD_K6B1_N60P_3AB1_R6MP_32D9_C6MP_32CH_N5GR_NTQ9_CBCR_2RC1_C64R_2RCH_G5GR_2RB9_N5GR_2RC1_C60P_30Q9_CBDD_K2CH_G60P_2TCH_N5GW_K0QA_X5HD_K2C1_G5GR_K4C1_G61E_NTW"
+    },
+    {
+      "label": "level only",
+      "recipe": [
+        1,
+        [
+          [
+            0,
+            50,
+            0,
+            0,
+            0,
+            7,
+            700,
+            0
+          ]
+        ],
+        [],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "9010_3BRG"
+    },
+    {
+      "label": "enabled flat EQ",
+      "recipe": [
+        1,
+        [
+          [
+            0,
+            50,
+            0,
+            0,
+            0,
+            7,
+            1000,
+            0
+          ]
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [],
+        [
+          0,
+          0
+        ]
+      ],
+      "code": "9210_0G00_4"
+    },
+    {
+      "label": "dense layer and inactive band",
+      "recipe": [
+        1,
+        [
+          [
+            6,
+            41,
+            2,
+            96,
+            8,
+            1,
+            0,
+            1
+          ]
+        ],
+        [],
+        [
+          [
+            20,
+            0,
+            10
+          ]
+        ],
+        [
+          1,
+          1000
+        ]
+      ],
+      "code": "906S_90P1_0804_02HW_02G0_81YG_M"
+    },
+    {
+      "label": "maximum packed length",
+      "recipe": [
+        1,
+        [
+          [
+            6,
+            100,
+            119,
+            120,
+            15,
+            14,
+            999,
+            1
+          ],
+          [
+            6,
+            100,
+            119,
+            120,
+            15,
+            14,
+            999,
+            1
+          ],
+          [
+            6,
+            100,
+            119,
+            120,
+            15,
+            14,
+            999,
+            1
+          ],
+          [
+            6,
+            100,
+            119,
+            120,
+            15,
+            14,
+            999,
+            1
+          ],
+          [
+            6,
+            100,
+            119,
+            120,
+            15,
+            14,
+            999,
+            1
+          ],
+          [
+            6,
+            100,
+            119,
+            120,
+            15,
+            14,
+            999,
+            1
+          ],
+          [
+            6,
+            100,
+            119,
+            120,
+            15,
+            14,
+            999,
+            1
+          ],
+          [
+            6,
+            100,
+            119,
+            120,
+            15,
+            14,
+            999,
+            1
+          ]
+        ],
+        [
+          -120,
+          -120,
+          -120,
+          -120,
+          -120,
+          -120,
+          -120,
+          -120,
+          -120,
+          -120
+        ],
+        [
+          [
+            20000,
+            -120,
+            2000
+          ],
+          [
+            20000,
+            -120,
+            2000
+          ],
+          [
+            20000,
+            -120,
+            2000
+          ],
+          [
+            20000,
+            -120,
+            2000
+          ],
+          [
+            20000,
+            -120,
+            2000
+          ],
+          [
+            20000,
+            -120,
+            2000
+          ],
+          [
+            20000,
+            -120,
+            2000
+          ],
+          [
+            20000,
+            -120,
+            2000
+          ]
+        ],
+        [
+          1000,
+          120000
+        ]
+      ],
+      "code": "9Z2V_4XZH_ZQSX_P9VZ_3ZFK_VCKQ_Y7YZ_7PS7_FWFX_YFDJ_EZRZ_VWYV_4XZH_ZQSX_P9VZ_3ZFK_VCKQ_Y7YZ_7G00_0000_0000_0000_04W8_00Z8_9RG0_1YGK_H003_X172_007T_2E40_0FM4_W800_Z89R_G01Y_GKH0_03X1_YHTK_00H"
     }
   ],
   "invalid": [
@@ -379,6 +625,34 @@
     {
       "code": "8BCR_JRPT_V64P_3AC1_C60P_30B1_G5GV_JRC9_G60R_2RC2_XBMP_5PQ9_CBDE_JRPS_G5GR_5TB1_R6NE_GX",
       "reason": "extra field"
+    },
+    {
+      "code": "90103B8",
+      "reason": "truncated packed layer"
+    },
+    {
+      "code": "90103BR0G",
+      "reason": "extra packed digit"
+    },
+    {
+      "code": "92100G013",
+      "reason": "nonzero packed padding"
+    },
+    {
+      "code": "901W0T",
+      "reason": "unsupported packed color"
+    },
+    {
+      "code": "90J05",
+      "reason": "excess band count"
+    },
+    {
+      "code": "90100P",
+      "reason": "simple sound in extended form"
+    },
+    {
+      "code": "A0103BRF",
+      "reason": "unknown extension"
     }
   ],
   "normalization": [
@@ -389,7 +663,52 @@
     {
       "input": "4P80007Q",
       "expected": "4P80_007Q"
+    },
+    {
+      "input": "94183brg19c0y",
+      "expected": "9418_3BRG_19C0_Y"
+    }
+  ],
+  "entry": [
+    {
+      "input": "abcd1234",
+      "expected": "ABCD_1234"
+    },
+    {
+      "input": "55g1pwqw",
+      "expected": "55G1_PWQW"
+    },
+    {
+      "input": "94183brg19c0y",
+      "expected": "9418_3BRG_19C0_Y"
+    },
+    {
+      "input": "9418_3brg_19c0_y",
+      "expected": "9418_3BRG_19C0_Y"
+    },
+    {
+      "input": "https://underscore.nickspeelman.com/#s=55G1_PWQW",
+      "expected": "https://underscore.nickspeelman.com/#s=55G1_PWQW"
+    },
+    {
+      "input": "NG1:abcd:1:1:0:AAA=",
+      "expected": "NG1:abcd:1:1:0:AAA="
+    },
+    {
+      "input": "https",
+      "expected": "https"
+    },
+    {
+      "input": "55g1-pWqw",
+      "expected": "55G1-PWQW"
+    },
+    {
+      "input": "55g1 pWqw",
+      "expected": "55G1 PWQW"
+    },
+    {
+      "input": "https://example.invalid/SomePath/#s=55g1_pwqw",
+      "expected": "https://example.invalid/SomePath/#s=55g1_pwqw"
     }
   ]
 }
-

@@ -101,11 +101,40 @@ class Voice {
 function limit(x) {
   return Number.isFinite(x) ? x / sqrt(1 + x * x) : 0;
 }
+class Effects {
+  constructor(eq, bands, m, rate) {
+    this.eq = [];
+    for (const [f, g, q] of [
+      ...eq.map((g, i) => [31.25 * 2 ** i, g, 140]),
+      ...bands,
+    ])
+      for (let k = 0; k < 2; k++)
+        this.eq.push(new Filter(rate, f, q / 100, g / 10));
+    this.depth = m[0] / 2000;
+    this.step = this.depth ? (2 * PI * 1000) / rate / m[1] : 0;
+    this.phase = 0;
+  }
+  apply(l, r) {
+    for (let i = 0; i < this.eq.length; i += 2) {
+      l = this.eq[i].tick(l);
+      r = this.eq[i + 1].tick(r);
+    }
+    const g = this.depth
+      ? 1 - this.depth * (1 - cos(this.phase))
+      : 1;
+    this.phase += this.step;
+    if (this.phase >= 2 * PI) this.phase -= 2 * PI;
+    this.left = l * g;
+    this.right = r * g;
+  }
+}
+
 export class Mix {
   constructor([, layers, eq, bands, m], rate, seed) {
     this.voices = [];
     this.coeff = [];
-    this.eq = [];
+    this.master = new Effects(eq, bands, m, rate);
+    this.local = layers.map(l => l[8] ? new Effects(l[8], l[9], l[10], rate) : null);
     const sum = layers.reduce((s, l) => s + (l[7] ? 0 : (l[6] / 1000) ** 2), 0);
     for (const l of layers) {
       for (let k = 0; k < 2; k++)
@@ -117,15 +146,6 @@ export class Mix {
         right = a * min(1, l[5] / 7);
       this.coeff.push(left, left * w, right, right * w);
     }
-    for (const [f, g, q] of [
-      ...eq.map((g, i) => [31.25 * 2 ** i, g, 140]),
-      ...bands,
-    ])
-      for (let k = 0; k < 2; k++)
-        this.eq.push(new Filter(rate, f, q / 100, g / 10));
-    this.depth = m[0] / 2000;
-    this.step = this.depth ? (2 * PI * 1000) / rate / m[1] : 0;
-    this.phase = 0;
   }
   frame() {
     let l = 0,
@@ -133,19 +153,15 @@ export class Mix {
     for (let i = 0; i < this.voices.length; i += 2) {
       const a = this.voices[i].next(),
         b = this.voices[i + 1].next();
-      l += this.coeff[i * 2] * a + this.coeff[i * 2 + 1] * b;
-      r += this.coeff[i * 2 + 2] * a - this.coeff[i * 2 + 3] * b;
+      const x = this.coeff[i * 2] * a + this.coeff[i * 2 + 1] * b;
+      const y = this.coeff[i * 2 + 2] * a - this.coeff[i * 2 + 3] * b;
+      const fx = this.local[i / 2];
+      if (fx) fx.apply(x, y);
+      l += fx ? fx.left : x;
+      r += fx ? fx.right : y;
     }
-    for (let i = 0; i < this.eq.length; i += 2) {
-      l = this.eq[i].tick(l);
-      r = this.eq[i + 1].tick(r);
-    }
-    const g = this.depth
-      ? 0.25 * (1 - this.depth * (1 - cos(this.phase)))
-      : 0.25;
-    this.phase += this.step;
-    if (this.phase >= 2 * PI) this.phase -= 2 * PI;
-    this.left = limit(l * g);
-    this.right = limit(r * g);
+    this.master.apply(l, r);
+    this.left = limit(this.master.left * 0.25);
+    this.right = limit(this.master.right * 0.25);
   }
 }

@@ -35,6 +35,10 @@
         <small role="status" id="copyStatus"></small>
         <div class="title">
           <h1 id="name">Pink</h1>
+          <button class="more" id="playerMenu" aria-label="Current sound options" aria-haspopup="dialog">…</button>
+        </div>
+        <div class="title">
+          <div id="state" role="status">Ready</div>
           <div class="playerCode">
             <code id="currentCode" tabindex="0"></code
             ><button
@@ -48,19 +52,16 @@
               </svg>
             </button>
           </div>
-          <button class="quiet" id="openShare">Share</button>
-        </div>
-        <div class="title">
-          <div id="state" role="status">Ready</div>
-          <button class="help" id="customize" data-page="custom">
-            Customize sound
-          </button>
         </div>
         <div class="row transport">
           <button id="play" class="primary">Play</button
           ><button id="stop">Stop</button>
         </div>
-        <div id="quick" class="row"></div>
+        <div class="title quickHeading">
+          <h2 id="quickTitle">Quick Sounds</h2>
+          <button class="more" id="editQuick" aria-label="Edit quick sounds" title="Edit quick sounds">…</button>
+        </div>
+        <div id="quick" class="row" role="group" aria-labelledby="quickTitle"></div>
         <label
           >App volume <output id="level">24%</output
           ><input id="volume" type="range" value="24" aria-label="App volume"
@@ -121,27 +122,26 @@
           </div>
         </details>
       </section>
-      <section hidden id="sounds">
-        <h1>More sounds</h1>
-        <p>
-          Choose one sound to replace the current mix. Your timer stays in
-          place.
-        </p>
-        <div id="choices"></div>
-        <button class="help" data-page="codes">Enter a sound code</button>
-      </section>
       <section hidden id="custom">
         <div class="title">
-          <h1>Customize sound</h1>
+          <h1 id="editorTitle">Customize sound</h1>
+          <div hidden id="labHelp"></div>
           <button class="quiet" id="editShare">Share</button>
         </div>
         <p id="description"></p>
         <button class="help" id="compare">How sounds are compared</button>
-        <p>Saved sounds are visible to anyone using this browser profile.</p>
+        <p id="editorStorage">
+          Sounds save only in this browser profile. Anyone using it can see
+          them. Clearing site data or closing a private session can erase them.
+          Export a backup from More sounds to keep a separate copy.
+        </p>
         <div class="row">
           <button id="revert">Revert</button
-          ><button id="save">Save as new</button
-          ><button hidden id="update">Update</button>
+          ><button id="save" aria-describedby="editorStorage">Save as new</button
+          ><button hidden id="update" aria-describedby="editorStorage">Update</button>
+        </div>
+        <div id="labActions" hidden>
+          <button id="useSound" class="primary">Use sound</button>
         </div>
         <div id="edit"></div>
         <details id="scope">
@@ -154,38 +154,27 @@
           ></canvas>
         </details>
       </section>
-      <section hidden id="library">
-        <h1>Saved sounds</h1>
-        <p>
-          Session only until you save. Anyone using this browser profile could
-          see saved sounds. Clearing site data can erase them.
-        </p>
-        <div class="row">
-          <button id="persist">Save in this browser</button
-          ><button id="erase">Erase browser library</button>
+      <section hidden id="sounds">
+        <h1>More sounds</h1>
+        <p>Tap a name to change sounds. Your timer stays in place.</p>
+        <button class="help" data-page="codes">Enter a sound code</button>
+        <div class="title">
+          <h2>Saved sounds</h2>
+          <button id="savedMenu" class="more" aria-label="Saved sounds options" aria-haspopup="dialog" title="Saved sounds options">…</button>
         </div>
-        <div id="list"></div>
+        <input hidden type="file" id="file" accept=".json,.txt" />
+        <p id="emptyLibrary">No saved sounds yet.</p>
+        <p id="progress"></p>
+        <button hidden id="cancel">Cancel QR transfer</button>
         <button id="undo" hidden>Recover last deletion</button>
-        <details id="backup">
-          <summary>Backup and restore</summary>
-          <p>
-            Selected recipes and pins only. Plain files and QR codes are
-            readable and can be copied or synced by others. Deleting here cannot
-            recall copies.
-          </p>
-          <label
-            ><input type="checkbox" id="names" /> Include sound names</label
-          >
-          <div class="row">
-            <button id="download">Export JSON</button
-            ><button id="send">Library QR</button>
-          </div>
-          <label
-            >Preview local file<input type="file" id="file" accept=".json,.txt"
-          /></label>
-          <p id="progress"></p>
-          <button hidden id="cancel">Cancel QR transfer</button>
-        </details>
+        <div id="libraryHeader" hidden>
+          <label><input type="checkbox" id="selectAll" /> Select all</label>
+          <button class="more" id="bulk" aria-label="Selected sounds" aria-haspopup="dialog">…</button>
+        </div>
+        <div id="list" role="list" aria-label="Saved sounds"></div>
+        <h2>Built-in sounds</h2>
+        <div id="choices" role="list" aria-label="Built-in sounds"></div>
+        <button class="quiet" id="erase">Erase saved sounds in this browser</button>
       </section>
       <section hidden id="codes">
         <h1>Import sound</h1>
@@ -224,37 +213,40 @@
           Type a code on shared devices.
         </p>
         <p>
-          Offline cache stores the player separately from saved sounds. Browser
+          Offline access saves the player. It does not back up your sounds. Browser
           or battery settings can suspend audio, delay timers or evict files.
           Keep the page open. Speakers and headphones vary.
         </p>
         <small id="offline">Offline cache not confirmed</small>
       </section>
     </main>
-    <nav aria-label="Main">
-      <button data-page="player">
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M3 10V14 M7.5 6V18 M12 3V21 M16.5 7V17 M21 10V14" /></svg
-        >Player
-      </button>
-      <button data-page="sounds">
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M2 9Q5 5 12 9T22 9 M2 15Q5 11 12 15T22 15" /></svg
-        >More sounds
-      </button>
-      <button data-page="library">
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M6 3H18V21L12 17L6 21Z" /></svg
-        >Saved sounds
-      </button>
-      <button data-page="settings">
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path
-            d="M3 7H7 M11 7H21 M3 17H13 M17 17H21 M7 7A2 2 0 1 0 11 7A2 2 0 1 0 7 7 M13 17A2 2 0 1 0 17 17A2 2 0 1 0 13 17"
-          /></svg
-        >Settings
-      </button>
-    </nav>
+    <div class="dock">
+      <button hidden class="primary" id="previewSound">Preview sound</button>
+      <nav aria-label="Main">
+        <button data-page="player">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M3 10V14 M7.5 6V18 M12 3V21 M16.5 7V17 M21 10V14" /></svg
+          >Player
+        </button>
+        <button data-page="sounds">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M2 9Q5 5 12 9T22 9 M2 15Q5 11 12 15T22 15" /></svg
+          >More sounds
+        </button>
+        <button data-page="lab">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M9 2H15 M10 2V9L4 19Q3 22 6 22H18Q21 22 20 19L14 9V2 M7 14Q10 12 12 14T17 14" /></svg
+          >Sound Lab
+        </button>
+        <button data-page="settings">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M3 7H7 M11 7H21 M3 17H13 M17 17H21 M7 7A2 2 0 1 0 11 7A2 2 0 1 0 7 7 M13 17A2 2 0 1 0 17 17A2 2 0 1 0 13 17"
+            /></svg
+          >Settings
+        </button>
+      </nav>
+    </div>
     <dialog id="soundShare" aria-labelledby="shareTitle">
       <div class="title">
         <h2 id="shareTitle">Share sound</h2>
@@ -298,7 +290,7 @@
         running.</small
       >
       <p id="targetLimit">
-        Anyone with the code, QR or link can recreate this sound. The sound
+        QR uses the link when available. Anyone with the code, QR or link can recreate this sound. The sound
         name, timer and volume stay here. Copies cannot be revoked.
       </p>
       <p role="status" id="targetStatus"></p>
@@ -315,7 +307,7 @@
           </svg>
         </button>
       </div>
-      <canvas hidden id="targetQR" aria-label="Sound code QR"></canvas>
+      <canvas hidden id="targetQR" aria-label="Shared sound QR"></canvas>
       <div id="playerOptions">
         <details id="quickOptions">
           <summary>Share a quick sound</summary>
@@ -324,6 +316,31 @@
         <button class="help" id="openImport">Enter a sound code</button>
       </div>
     </dialog>
+    <template id="backupNotes">
+          <p id="libraryStorage">
+            Anyone using this profile can see saved sounds. Clearing site data or
+            closing a private session can erase them. Keep a backup.
+          </p>
+          <details id="backupHelp">
+            <summary>Backups and the Android app</summary>
+            <p>
+              Sounds stay in this browser profile. The browser can remove them
+              when storage runs low. For a copy outside the browser, download
+              the Android app and restore your backup there.
+            </p>
+            <p>
+              Choose Select all, then open the … menu beside it and choose
+              Export backup file. Include sound names if you want to keep them.
+              Save the file somewhere private. Anyone with it can read it.
+            </p>
+            <p>
+              Sounds don’t sync automatically. On Android, open More sounds,
+              open the … menu beside Saved sounds, choose Restore sounds from backup file and select the file.
+              Keep your backup even after restoring. Uninstalling the app or
+              clearing its data can erase its copy.
+            </p>
+          </details>
+    </template>
     <dialog id="modal" aria-labelledby="heading">
       <h2 id="heading"></h2>
       <div id="body"></div>

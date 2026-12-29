@@ -1,9 +1,11 @@
+import { labHelp } from "./lab-help.mjs";
 import {
   presets,
   pure,
   colors,
   match,
   decode,
+  groupEntry,
   encode,
   backup,
   restore,
@@ -27,11 +29,64 @@ function button(parent, text, fn) {
   b.onclick = fn;
   return b;
 }
-let page = "player";
+let openLayers, openEffects, mixOpen;
+function resetSections() {
+  openLayers = ["auto"];
+  openEffects = [];
+  mixOpen = false;
+}
+resetSections();
+let page = "player", labSound = null, entry = null;
+function changed() {
+  return entry && encode(entry) !== encode(labSound || sound);
+}
+function guard(leave, replacing = false) {
+  if (!changed()) return leave();
+  const live = !labSound && !replacing;
+  const actions = [["Keep editing", () => {}]];
+  if (live) actions.push(["Keep changes", leave]);
+  modal(live ? "Keep your changes?" : "Discard changes?",
+    live ? "Keep this mix on the player? Your saved sounds will stay unchanged."
+      : "You’ll lose your unsaved sound changes.",
+    actions.concat([["Discard changes", () => {
+      if (live) {
+        sound = clone(entry);
+        update();
+      }
+      leave();
+    }]]), null);
+}
+window.addEventListener("beforeunload", event => {
+  if (!changed()) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 function displayPage(next, focus = true) {
+  if (next === "library") next = "sounds";
   const screens = [...document.querySelectorAll("main > section")];
-  page = screens.some((s) => s.id === next) ? next : "player";
-  for (const s of screens) s.hidden = s.id !== page;
+  const screen = next === "lab" ? "custom" : next;
+  const target = screens.find(s => s.id === screen) || $("player");
+  if (next === "lab" && page !== "lab") labSound = clone(presets.White);
+  if (next !== "lab" && labSound) {
+    endPreview();
+    labSound = null;
+    describeEditor();
+  }
+  if (page !== next && target.id === "custom") resetSections();
+  if (page !== next) entry = target.id === "custom" ? clone(labSound || sound) : null;
+  $("previewSound").hidden = !labSound;
+  page = labSound ? "lab" : target.id;
+  for (const s of screens) s.hidden = s !== target;
+  if (target.id === "custom") {
+    $("editorTitle").textContent = labSound ? "Sound Lab" : "Customize sound";
+    $("labActions").hidden = !labSound;
+    $("labHelp").hidden = !labSound;
+    $("scope").hidden = !!labSound;
+    $("update").hidden = !!labSound || !activeName;
+    $("revert").textContent = labSound ? "Start over" : "Revert";
+    describeEditor();
+    editor();
+  }
   for (const b of document.querySelectorAll("nav button")) {
     if (
       b.dataset.page === (["custom", "codes"].includes(page) ? "player" : page)
@@ -41,28 +96,45 @@ function displayPage(next, focus = true) {
   }
   if (focus) {
     message("");
-    const title = $(page).querySelector("h1");
+    const title = target.querySelector("h1");
     title.tabIndex = -1;
     title.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
 }
 function navigate(next) {
-  if (page !== next) {
-    if (next === "player" && history.state?.page) {
-      history.back();
-      return;
-    }
-    if (page === "player" && !history.state?.page)
-      history.pushState({ page: next }, "");
-    else history.replaceState({ page: next }, "");
+  if (page === next) return displayPage(next);
+  guard(() => leaveFor(next));
+}
+function leaveFor(next) {
+  entry = null;
+  if (next === "player" && history.state?.page) {
+    history.back();
+    return;
   }
+  if (page === "player" && !history.state?.page)
+    history.pushState({ page: next }, "");
+  else history.replaceState({ page: next }, "");
   displayPage(next);
 }
-window.onpopstate = (e) => displayPage(e.state?.page);
+window.onpopstate = (e) => {
+  if (location.hash) return;
+  const next = e.state?.page || "player";
+  if (page !== next && changed()) {
+    history.pushState({ page }, "");
+    guard(() => leaveFor(next));
+  } else displayPage(next);
+};
 for (const control of document.querySelectorAll("[data-page]"))
   control.onclick = () => navigate(control.dataset.page);
 displayPage("player", false);
+$("editQuick").onclick = () => {
+  navigate("settings");
+  const heading = $("quickHelp").querySelector("h3");
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  $("quickHelp").scrollIntoView({ block: "start" });
+};
 function message(text) {
   const error = $("error");
   error.textContent = text;
@@ -72,7 +144,7 @@ function modal(title, body, buttons = [], dismiss = "Cancel") {
   $("heading").textContent = title;
   $("body").replaceChildren(body);
   $("actions").replaceChildren();
-  for (const [text, fn] of [...buttons, [dismiss, () => {}]])
+  for (const [text, fn] of dismiss ? [...buttons, [dismiss, () => {}]] : buttons)
     button($("actions"), text, () => {
       $("modal").close();
       fn();
@@ -83,6 +155,9 @@ function infoHeading(parent, title, description) {
   const heading = make("div", parent);
   heading.className = "infoHeading";
   make("h3", heading, title);
+  infoButton(heading, title, description);
+}
+function infoButton(heading, title, description) {
   const info = button(heading, "", () =>
     modal(title, description, [], "Close"),
   );
@@ -91,6 +166,7 @@ function infoHeading(parent, title, description) {
   info.setAttribute("aria-label", info.title);
   make("span", info, "i").setAttribute("aria-hidden", "true");
 }
+infoButton($("labHelp"), "Sound Lab", labHelp.lab);
 infoHeading(
   $("timerHelp"),
   "One timer at a time",
@@ -114,6 +190,7 @@ let sound = clone(presets.Pink),
   ctx,
   node,
   analyser,
+  previewing = false,
   running = false,
   busy = false,
   serial = 0,
@@ -125,6 +202,7 @@ function left() {
     : Infinity;
 }
 function status() {
+  $("previewSound").textContent = previewing ? "Stop preview" : "Preview sound";
   $("play").textContent = running
     ? ctx.state === "running"
       ? "Pause"
@@ -150,8 +228,8 @@ function status() {
 function post(change = false) {
   if (node)
     node.port.postMessage({
-      sound: change ? sound : null,
-      run: running,
+      sound: change ? (previewing ? labSound : sound) : null,
+      run: running || previewing,
       level: +$("volume").value / 100,
       ramp: Math.max(0, Math.min(60, +$("ramp").value)),
       fade: Math.max(0.05, Math.min(300, +$("fade").value)),
@@ -160,13 +238,26 @@ function post(change = false) {
     });
   status();
 }
-async function start() {
+function endPreview() {
+  if (!previewing) return;
+  previewing = false;
+  serial++;
+  post(running);
+}
+$("previewSound").onclick = () => previewing ? endPreview() : start(true);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) endPreview();
+});
+window.addEventListener("pagehide", endPreview);
+async function start(preview = false) {
   if (busy) return;
   if (left() <= 0) {
     stop();
     return;
   }
+  previewing = preview;
   busy = true;
+  status();
   $("play").disabled = true;
   const token = ++serial;
   try {
@@ -174,6 +265,7 @@ async function start() {
       ctx = new AudioContext();
       ctx.onstatechange = () => {
         if (ctx.state === "running" && left() <= 0) stop();
+        else if (ctx.state !== "running" && previewing) endPreview();
         else status();
       };
     }
@@ -193,7 +285,8 @@ async function start() {
       };
       node.port.onmessage = ({ data }) => {
         if (data === serial) {
-          if (running) deadline = 0;
+          if (running || previewing) deadline = 0;
+          previewing = false;
           running = false;
           ctx.suspend();
           status();
@@ -204,9 +297,10 @@ async function start() {
       if (!running) ctx.suspend();
       return;
     }
-    running = true;
+    if (!preview) running = true;
     post(true);
   } catch (e) {
+    previewing = false;
     running = false;
     message(
       "Playback requires Web Audio on HTTPS or localhost. Check audio permission.",
@@ -219,6 +313,7 @@ async function start() {
 }
 function stop(clear = true) {
   if (clear) deadline = 0;
+  previewing = false;
   running = false;
   serial++;
   post();
@@ -260,7 +355,7 @@ $("until").onclick = () => {
 };
 setInterval(() => {
   if (left() <= 0) stop();
-  else if (running && deadline) post();
+  else if ((running || previewing) && !busy && deadline) post();
   else status();
 }, 500);
 $("theme").onchange = () => {
@@ -268,21 +363,26 @@ $("theme").onchange = () => {
     document.documentElement.dataset.theme = $("theme").value;
   else delete document.documentElement.dataset.theme;
 };
-function update() {
-  const label = match(sound);
+function describeEditor() {
+  if (previewing && !busy) post(true);
+  const recipe = labSound || sound;
+  const label = match(recipe);
   const custom = label.startsWith("Custom ·");
-  $("name").className = activeName ? "custom" : "";
-  const names = sound[1]
+  const names = recipe[1]
     .filter((l) => l[6] && !l[7])
     .map(
       (l) =>
         colors[l[0]] +
         (l[3] ? " with softer highs" : "") +
-        (l[2] ? " with less bass" : ""),
+        (l[2] ? " with less bass" : "") +
+        (l[8]?.some(Boolean) || l[9]?.some(b => b[1]) ? " (EQ)" : "") +
+        (l[10]?.[0] ? " (pulsing)" : ""),
     );
-  $("name").textContent =
-    activeName ||
-    (!names.length ? "All layers silent" : custom ? "Custom sound" : label);
+  if (!labSound) {
+    $("name").className = activeName ? "custom" : "";
+    $("name").textContent = activeName ||
+      (!names.length ? "All layers silent" : custom ? "Custom sound" : label);
+  }
   const about = [
     "Even energy across frequencies",
     "A warm, steady wash",
@@ -293,11 +393,15 @@ function update() {
     "Softer around 3 kHz",
   ];
   $("description").textContent =
-    (activeName || custom ? label + " · " : "") +
+    (labSound || activeName || custom ? label + " · " : "") +
     (names.length === 1 && colors.includes(label)
       ? about[colors.indexOf(label)]
       : names.join(" + ") || "All layers silent") +
-    (sound[4][0] ? " · moving" : "");
+    (names.length && (recipe[2].some(Boolean) || recipe[3].some(b => b[1])) ? " · mix EQ" : "") +
+    (names.length && recipe[4][0] ? " · moving" : "");
+}
+function update() {
+  describeEditor();
   const code = encode(sound);
   $("currentCode").textContent = code;
   for (const option of $("choices").querySelectorAll(".preset")) {
@@ -311,59 +415,131 @@ function update() {
 function load(r, name = "") {
   sound = clone(r);
   original = clone(r);
+  if (page === "custom") entry = clone(r);
   activeName = name;
   update();
   editor();
 }
+function soundActions(row, name, label, choose, showOptions) {
+  row.setAttribute("role", "listitem");
+  const option = button(row, label, choose);
+  option.className = "soundName";
+  const more = button(row, "…", showOptions);
+  more.className = "more";
+  more.setAttribute("aria-label", "Options for " + name);
+  more.setAttribute("aria-haspopup", "dialog");
+  return option;
+}
 for (const [key, value] of Object.entries(presets)) {
   const row = make("div", $("choices"));
-  row.className = "soundRow";
-  const option = button(row, key, () => {
+  const choose = (destination) => {
     load(value);
-    navigate("player");
-  });
-  option.className = "preset";
+    navigate(destination);
+  };
+  const option = soundActions(row, key, key, () => choose("player"), () =>
+    options(key, [
+      ["Edit", () => choose("custom")],
+      ["Share", () => openShare(key, value)],
+      ...quickOption(value, key),
+    ]),
+  );
+  option.classList.add("preset");
   option.dataset.code = encode(value);
-  shareButton(row, key, value);
 }
-$("revert").onclick = () => load(original, activeName);
+$("revert").onclick = () => {
+  if ((labSound ? changed() : encode(original) !== encode(sound)) &&
+      !confirm("Discard your changes and " + (labSound ? "start over?" : "revert to the original sound?"))) return;
+  if (!labSound) { resetSections(); return load(original, activeName); }
+  labSound = clone(presets.White);
+  resetSections();
+  entry = clone(labSound);
+  describeEditor();
+  editor();
+};
+$("useSound").onclick = () => {
+  if (!labSound) return;
+  endPreview();
+  entry = null;
+  const draft = labSound;
+  labSound = null;
+  load(draft);
+  navigate("player");
+};
 function editor() {
   const el = $("edit");
+  const recipe = labSound || sound;
+  const refresh = labSound ? describeEditor : update;
   el.replaceChildren();
   function change() {
-    update();
+    for (const l of recipe[1])
+      if (l[8] && !l[8].length && !l[9].length && !l[10][0]) l.length = 8;
+    recipe[0] = recipe[1].some(l => l.length === 11) ? 2 : 1;
+    refresh();
     editor();
   }
-  function toggle(text, fn) {
-    button(el, text, () => {
+  function helpRow(parent) {
+    const row = make("div", parent);
+    row.className = "infoHeading editControl";
+    return row;
+  }
+  function toggle(el, text, fn, topic, explanation) {
+    const parent = explanation ? helpRow(el) : el;
+    button(parent, text, () => {
       fn();
       change();
     });
+    if (explanation) infoButton(parent, topic, explanation);
   }
-  function slider(parent, title, a, k, min, max, fmt = String, fn) {
-    const label = make("label", parent, title),
-      out = make("output", label, fmt(a[k])),
-      input = make("input", label);
-    Object.assign(input, { type: "range", min, max, value: a[k] });
-    input.setAttribute("aria-label", title);
+  function slider(parent, title, a, k, min, max, help, fmt = String, fn) {
+    const row = helpRow(parent);
+    const label = make("label", row, title);
+    const out = make("output", row);
+    infoButton(row, title, help);
+    const input = make("input", parent);
+    input.id = "editRange" + rangeIndex++;
+    label.htmlFor = input.id;
+    Object.assign(input, { type: "range", min, max });
+    function sync() {
+      input.value = a[k];
+      out.value = fmt(a[k]);
+      input.setAttribute("aria-valuetext", out.value);
+    }
     input.oninput = () => {
-      let n = +input.value;
+      const n = +input.value;
       if (fn) fn(n);
       else a[k] = n;
-      out.value = fmt(+input.value);
-      input.setAttribute("aria-valuetext", out.value);
-      update();
+      sync();
+      refresh();
     };
+    sync();
+    return sync;
   }
-  const [, layers, g, bands, m] = sound;
+  function disclosure(parent, title, key, expanded, action) {
+    const control = button(parent, title, () => {
+      action();
+      editor();
+      document.getElementById(key).focus({ preventScroll: true });
+    });
+    control.id = key;
+    control.className = "disclosure";
+    control.setAttribute("aria-expanded", String(!!expanded));
+  }
+  function editorHeading(parent, title, key, expanded, action, help) {
+    const bar = make("div", parent);
+    bar.className = "infoHeading editorHeading";
+    disclosure(make("h2", bar), title, key, expanded, action);
+    if (help) infoButton(bar, title, help);
+  }
+  let rangeIndex = 0;
+  const layers = recipe[1];
   layers.forEach((l, i) => {
     const d = make("div", el);
-    infoHeading(
-      d,
-      "Layer " + (i + 1) + (l[7] ? " · Muted" : ""),
-      "Layers play together. Muting keeps this layer’s settings. Removing it deletes it from the current mix. The level slider affects this layer only. The color menu replaces its base color and resets fine tone.",
-    );
-    const sel = make("select", d);
+    editorHeading(d, "Layer " + (i + 1) + (l[7] ? " · Muted" : ""), "layer" + i,
+      openLayers[i], () => { openLayers[i] = openLayers[i] ? null : "manual"; }, labHelp.layers);
+    if (!openLayers[i]) return;
+    const choice = helpRow(d);
+    const sel = make("select", choice);
+    infoButton(choice, "Layer color", labHelp.color);
     sel.setAttribute("aria-label", "Layer color");
     colors.forEach((c) => make("option", sel, c));
     sel.selectedIndex = l[0];
@@ -376,33 +552,26 @@ function editor() {
       l[7] ^= 1;
       change();
     });
-    slider(d, "Level", l, 6, 0, 1000, (n) => n / 10 + "%");
-    make("p", d, "Brown → Pink → White → Blue → Violet");
+    slider(d, "Layer level", l, 6, 0, 1000, labHelp.level, (n) => n / 10 + "%");
     const tone = [
       Math.max(
         0,
         Math.min(200, [100, 50, 0, 50, 150, 200, 100][l[0]] + l[1] - 50),
       ),
     ];
-    slider(d, "Continuous color", tone, 0, 0, 200, String, (n) => {
+    const syncColor = slider(d, "Continuous color", tone, 0, 0, 200, labHelp.continuous, String, (n) => {
+      tone[0] = n;
       l[0] = [2, 1, 0, 4, 5][Math.floor(n / 50)];
       l[1] = 50 + (n % 50);
       sel.selectedIndex = l[0];
-      fine.value = l[1];
-      fine.previousElementSibling.value = l[1];
+      syncFine();
     });
-    const anchor = d.lastElementChild.lastElementChild;
-    slider(d, "Fine tone", l, 1, 0, 100, String, (n) => {
+    make("p", d, "Move the Continuous color slider left for a deeper sound (Brown) or right for a brighter sound (Violet).");
+    const syncFine = slider(d, "Fine tone", l, 1, 0, 100, labHelp.fine, String, (n) => {
       l[1] = n;
-      anchor.value = [100, 50, 0, 50, 150, 200, 100][l[0]] + n - 50;
-      anchor.previousElementSibling.value = anchor.value;
+      tone[0] = Math.max(0, Math.min(200, [100, 50, 0, 50, 150, 200, 100][l[0]] + n - 50));
+      syncColor();
     });
-    const fine = d.lastElementChild.lastElementChild;
-    make(
-      "p",
-      d,
-      "Raise high-pass to reduce rumble. Lower low-pass to soften hiss. Both use 12 dB per octave.",
-    );
     const cutoff = (n) => (n ? Math.round(hz(n)) + " Hz" : "Off");
     for (const k of [2, 3]) {
       slider(
@@ -412,68 +581,89 @@ function editor() {
         k,
         0,
         120,
+        k === 2 ? labHelp.high : labHelp.low,
         cutoff,
         (n) => {
           if (n && ((k === 2 && l[3] && n >= l[3]) || (k === 3 && n <= l[2]))) {
-            input.value = l[k];
             return;
           }
           l[k] = n;
         },
       );
-      const input = d.lastElementChild.lastElementChild;
-      input.onchange = () =>
-        (input.previousElementSibling.value = cutoff(l[k]));
     }
-    slider(d, "Width", l, 4, 0, 15, (n) => (n ? n + "/15" : "Mono"));
-    slider(d, "Balance", l, 5, 0, 14, (n) =>
+    slider(d, "Stereo width", l, 4, 0, 15, labHelp.width, (n) => (n ? n + "/15" : "Mono"));
+    slider(d, "Balance", l, 5, 0, 14, labHelp.balance, (n) =>
       n === 7 ? "Center" : (n < 7 ? "Left " : "Right ") + Math.abs(n - 7),
     );
+    disclosure(d, l[8] ? "Layer effects · On" : "Layer effects", "effects" + i,
+      openEffects[i], () => { openEffects[i] = !openEffects[i]; });
+    if (openEffects[i]) effects(d, l, 8);
     if (layers.length > 1)
       button(d, "Remove layer", () => {
         layers.splice(i, 1);
+        openLayers.splice(i, 1);
+        openEffects.splice(i, 1);
         change();
       });
   });
-  if (layers.length < 8) toggle("Add layer", () => layers.push(pure(1)[1][0]));
-  infoHeading(
-    el,
-    "Equalizer",
-    "Graphic EQ adjusts ten fixed frequency ranges. Each parametric band changes a frequency you choose. Higher Q narrows that range. Both types can work together on the whole mix. Removing a band clears its settings.",
-  );
-  make(
-    "p",
-    el,
-    (g.length ? "Graphic EQ on" : "Graphic EQ off") +
-      " · Parametric bands " +
-      bands.length,
-  );
-  const db = (n) => n / 10 + " dB";
-  toggle(
-    g.length ? "Remove graphic EQ and its gains" : "Add graphic EQ",
-    () => (sound[2] = g.length ? [] : Array(10).fill(0)),
-  );
-  g.forEach((x, i) => slider(el, 31.25 * 2 ** i + " Hz", g, i, -120, 120, db));
-  bands.forEach((b, i) => {
-    slider(el, "Frequency", b, 0, 20, 20000, (n) => n + " Hz");
-    slider(el, "Gain", b, 1, -120, 120, db);
-    slider(el, "Q", b, 2, 10, 2000, (n) => n / 100);
-    toggle("Remove band", () => bands.splice(i, 1));
-  });
-  if (bands.length < 8)
-    toggle("Add parametric band", () => bands.push([1000, 0, 100]));
-  infoHeading(
-    el,
-    m[0] ? "Slow pulse · On" : "Slow pulse · Off",
-    "The mix repeatedly gets quieter and returns to its level. Depth controls how far it falls. Period is the time for one cycle. Removing the pulse clears both values. The timer is independent.",
-  );
-  toggle(
-    m[0] ? "Remove slow pulse" : "Add slow pulse",
-    () => (sound[4] = m[0] ? [0, 0] : [100, 8000]),
-  );
-  if (m[0]) {
-    slider(el, "Depth", m, 0, 1, 1000, (n) => n / 10 + "%");
-    slider(el, "Period", m, 1, 1000, 120000, (n) => n + " ms");
+  if (layers.length < 8) {
+    const add = helpRow(el);
+    button(add, "Add layer", () => {
+      openLayers = layers.map((_, i) => openLayers[i] === "manual" ? "manual" : null);
+      openLayers.push("auto");
+      layers.push(pure(1)[1][0]);
+      change();
+      const added = document.getElementById("layer" + (layers.length - 1));
+      added.focus({ preventScroll: true });
+      added.scrollIntoView({block: "start"});
+    });
+    infoButton(add, "Add layer", labHelp.add);
+  }
+  editorHeading(el, "Whole mix", "mixHeading", mixOpen, () => { mixOpen = !mixOpen; });
+  if (mixOpen) effects(el, recipe, 2);
+
+  function effects(el, target, offset) {
+    const [g = [], bands = [], m = [0, 0]] = target.slice(offset);
+    const save = (graphic, parametric, motion) => target.splice(offset, 3, graphic, parametric, motion);
+    const scopeHelp = text => offset === 2 ? text : text.replaceAll("the whole mix", "this layer")
+      .replaceAll("The whole mix", "This layer").replaceAll("the mix", "this layer");
+    make("h3", el, "Equalizer");
+    make(
+      "p",
+      el,
+      (g.length ? "Graphic EQ on" : "Graphic EQ off") +
+        " · Parametric bands " +
+        bands.length,
+    );
+    const db = (n) => n / 10 + " dB";
+    toggle(el,
+      g.length ? "Remove graphic EQ and its gains" : "Add graphic EQ",
+      () => save(g.length ? [] : Array(10).fill(0), bands, m),
+      "Graphic EQ", scopeHelp(labHelp.graphic),
+    );
+    g.forEach((x, i) => slider(el, 31.25 * 2 ** i + " Hz", g, i, -120, 120, scopeHelp(labHelp.graphicBands[i]), db));
+    bands.forEach((b, i) => {
+      make("h3", el, "Band " + (i + 1));
+      slider(el, "Frequency", b, 0, 20, 20000, labHelp.frequency, (n) => n + " Hz");
+      slider(el, "Gain", b, 1, -120, 120, scopeHelp(labHelp.gain), db);
+      slider(el, "Q", b, 2, 10, 2000, labHelp.q, (n) => n / 100);
+      toggle(el, "Remove band", () => bands.splice(i, 1));
+    });
+    if (bands.length < 8)
+      toggle(el, "Add parametric band", () => save(g, [...bands, [1000, 0, 100]], m), "Parametric EQ", scopeHelp(labHelp.parametric));
+    infoHeading(
+      el,
+      m[0] ? "Slow pulse · On" : "Slow pulse · Off",
+      scopeHelp("The whole mix repeatedly gets quieter and returns to its level. Depth controls how far it falls. Period is the time for one cycle. Removing the pulse clears both values. The timer is independent."),
+    );
+    toggle(el,
+      m[0] ? "Remove slow pulse" : "Add slow pulse",
+      () => save(g, bands, m[0] ? [0, 0] : [100, 8000]),
+    );
+    if (m[0]) {
+      slider(el, "Depth", m, 0, 1, 1000, scopeHelp(labHelp.depth), (n) => n / 10 + "%");
+      slider(el, "Period", m, 1, 1000, 120000, scopeHelp(labHelp.period), (n) => n + " ms");
+    }
   }
 }
 const bins = new Uint8Array(512);
@@ -533,6 +723,7 @@ function remapSlots(old, next) {
   );
   saveSlots();
 }
+let quickChoices;
 function quickSounds() {
   $("quick").replaceChildren();
   $("quickShare").replaceChildren();
@@ -541,6 +732,7 @@ function quickSounds() {
     Object.entries(presets).map(([name, recipe]) => [name, { name, recipe }]),
   );
   for (const item of library) choices.set("saved:" + item.name, item);
+  quickChoices = choices;
   slots.forEach((key, i) => {
     const selected = choices.has(key) ? key : defaults[i];
     const item = choices.get(selected);
@@ -589,13 +781,17 @@ function commit(next) {
     list();
     return true;
   } catch {
-    message("Cannot write browser storage. Export a file instead.");
+    message("Changes weren’t saved. Check browser storage. You can copy the current sound code from Share.");
     return false;
   }
 }
-function save(old = null, recipe = sound) {
-  const name = prompt("Sound name", old?.name || match(recipe));
-  if (name === null) return;
+function save(old = null, recipe = sound, slot = null) {
+  const question = slot === null ? "Sound name" :
+    "Save this mix for button " + (slot + 1) + ". Anyone using this browser profile can see it. Clearing site data can erase it. Enter a name.";
+  const name = prompt(question, old?.name || match(recipe));
+  if (name !== null) storeNamedSound(name, recipe, old, slot);
+}
+function storeNamedSound(name, recipe, old = null, slot = null) {
   if (
     !name.trim() ||
     name.length > 160 ||
@@ -610,6 +806,15 @@ function save(old = null, recipe = sound) {
       old ? library.map((x) => (x === old ? value : x)) : [...library, value],
     )
   ) {
+    if (slot !== null) {
+      assignQuick(slot, "saved:" + name);
+      return;
+    }
+    if (page === "lab") {
+      entry = clone(recipe);
+      message("Saved " + name);
+      return;
+    }
     if (!old) load(recipe, name);
     else if (activeName === old.name) {
       activeName = name;
@@ -619,10 +824,10 @@ function save(old = null, recipe = sound) {
       remapSlots(old.name, name);
       quickSounds();
     }
-    navigate("library");
+    navigate("sounds");
   }
 }
-$("save").onclick = $("persist").onclick = () => save();
+$("save").onclick = () => save(null, labSound || sound);
 $("erase").onclick = () => {
   if (
     confirm("Erase all saved sounds from this browser? Outside copies remain.")
@@ -652,8 +857,10 @@ $("update").onclick = () => {
         x.name === activeName ? { ...x, recipe: clone(sound) } : x,
       ),
     )
-  )
+  ) {
     original = clone(sound);
+    entry = clone(sound);
+  }
 };
 $("undo").onclick = () => {
   if (removed && commit(merge(library, [removed]))) {
@@ -661,49 +868,121 @@ $("undo").onclick = () => {
     list();
   }
 };
+$("savedMenu").onclick = () => options("Saved sounds", [
+  ["Save current sound", () => {
+    const recipe = clone(sound);
+    const body = document.createElement("div");
+    const label = make("label", body, "Sound name");
+    const name = make("input", label);
+    name.id = "backupName";
+    name.value = activeName || match(recipe);
+    name.setAttribute("aria-describedby", "libraryStorage");
+    body.append($("backupNotes").content.cloneNode(true));
+    modal("Save current sound", body, [
+      ["Save", () => storeNamedSound(name.value, recipe)],
+    ]);
+    name.focus();
+    name.select();
+    name.onkeydown = (event) => {
+      if (event.key === "Enter" && !event.isComposing) $("actions").firstElementChild.click();
+    };
+  }],
+  ["Restore sounds from backup file", () => {
+    const body = document.createElement("div");
+    make("p", body, "Choose a JSON file made with Export backup file. Preview the sounds and pins before adding them. Keep both or skip matching names. Unnamed sounds get numbered names. Playback and settings stay unchanged.");
+    body.append($("backupNotes").content.cloneNode(true));
+    modal("Restore sounds from backup file", body, [
+      ["Choose file", () => $("file").click()],
+    ]);
+  }],
+], "Cancel");
+function assignQuick(slot, key) {
+  slots[slot] = key;
+  saveSlots();
+  quickSounds();
+}
+function quickOption(recipe, key) {
+  const code = encode(recipe);
+  const buttons = slots.map((id, i) => quickChoices.get(id) || quickChoices.get(defaults[i]));
+  if (buttons.some(item => encode(item.recipe) === code)) return [];
+  return [["Make quick sound", () => {
+    if (!key) {
+      const saved = quickChoices.get("saved:" + activeName);
+      key = saved && encode(saved.recipe) === code ? "saved:" + activeName :
+        [...quickChoices].find(([, item]) => encode(item.recipe) === code)?.[0];
+    }
+    options("Which quick sound should this replace?", buttons.map((item, i) => [
+      "Button " + (i + 1) + " · " + item.name,
+      () => key ? assignQuick(i, key) : save(null, recipe, i),
+    ]), "Cancel");
+  }]];
+}
+function options(title, choices, dismiss = "Close") {
+  const menu = document.createElement("div");
+  menu.className = "savedOptions";
+  for (const [label, action] of choices)
+    button(menu, label, () => {
+      $("modal").close();
+      action();
+    });
+  modal(title, menu, [], dismiss);
+}
+$("bulk").onclick = () =>
+  options("Selected sounds · " + selected.size, [
+    ["Export backup file", () => exportList(false)],
+    ["Library QR code", () => exportList(true)],
+  ]);
+$("selectAll").onchange = () => {
+  selected = new Set($("selectAll").checked ? library : []);
+  for (const input of $("list").querySelectorAll("input"))
+    input.checked = $("selectAll").checked;
+};
+function selectionState() {
+  $("selectAll").checked = selected.size === library.length;
+  $("selectAll").indeterminate = selected.size > 0 && selected.size < library.length;
+}
 function list() {
   quickSounds();
   const el = $("list");
   el.replaceChildren();
   $("undo").hidden = !removed;
-  if (library.length)
-    button(el, "Select all for export", () => {
-      selected = new Set(library);
-      list();
-    });
+  $("emptyLibrary").hidden = !!library.length;
+  $("emptyLibrary").textContent = blocked ? "Saved sounds unavailable." : "No saved sounds yet.";
+  $("libraryHeader").hidden = !library.length;
+  $("erase").hidden = !library.length && !blocked;
+  selectionState();
   for (const x of [...library].sort((a, b) => b.pinned - a.pinned)) {
     const d = make("div", el),
       label = make("label", d),
       cb = make("input", label);
+    cb.setAttribute("aria-label", "Select " + x.name + " for backup");
     cb.type = "checkbox";
     cb.checked = selected.has(x);
-    cb.onchange = () => (cb.checked ? selected.add(x) : selected.delete(x));
-    label.append(" " + x.name + (x.pinned ? " · pinned" : ""));
-    cb.setAttribute("aria-label", "Include " + x.name + " in export");
-    const row = make("div", d);
-    row.className = "row";
-    button(row, "Load", () => {
+    cb.onchange = () => {
+      if (cb.checked) selected.add(x);
+      else selected.delete(x);
+      selectionState();
+    };
+    soundActions(d, x.name, (x.pinned ? "Pinned · " : "") + x.name, () => {
       load(x.recipe, x.name);
       navigate("player");
-    });
-    button(row, "Edit", () => {
+    }, () => savedOptions(x));
+  }
+}
+function savedOptions(x) {
+  options(x.name, [
+    ["Edit", () => {
       load(x.recipe, x.name);
       navigate("custom");
-    });
-    shareButton(row, x.name, x.recipe);
-    const manage = make("details", d);
-    make("summary", manage, "Manage").setAttribute(
-      "aria-label",
-      "Manage " + x.name,
-    );
-    const actions = make("div", manage);
-    actions.className = "row";
-    button(actions, "Rename", () => save(x, x.recipe));
-    button(actions, x.pinned ? "Unpin" : "Pin", () =>
-      commit(library.map((y) => (x === y ? { ...x, pinned: !x.pinned } : y))),
-    );
-    button(actions, "Duplicate", () => commit(merge(library, [x])));
-    button(actions, "Delete", () => {
+    }],
+    ["Share", () => openShare(x.name, x.recipe)],
+    ...quickOption(x.recipe, "saved:" + x.name),
+    ["Export backup file", () => exportList(false, [x])],
+    ["Rename", () => save(x, x.recipe)],
+    [x.pinned ? "Unpin" : "Pin", () =>
+      commit(library.map((y) => (x === y ? { ...x, pinned: !x.pinned } : y)))],
+    ["Duplicate", () => commit(merge(library, [x]))],
+    ["Delete", () => {
       if (
         confirm(
           "Delete " +
@@ -720,15 +999,15 @@ function list() {
         }
         list();
       }
-    });
-  }
+    }],
+  ]);
 }
 function review(items, type) {
   const pre = document.createElement("div");
   make(
     "p",
     pre,
-    "Keep both or skip conflicts to save these recipes, names and pins in this browser. Playback and preferences stay unchanged.",
+    "Keep both or skip conflicts to save these recipes, names and pins. Anyone using this browser profile can see them. Clearing site data can erase them, so keep your backup. Playback and preferences stay unchanged.",
   );
   for (const x of items)
     shareRow(pre, x.name, x.recipe, x.name + " · " + match(x.recipe));
@@ -748,8 +1027,7 @@ function preview(raw) {
   try {
     if (raw.startsWith("NG1:")) {
       const items = assembly.add(raw);
-      navigate("library");
-      $("backup").open = true;
+      navigate("sounds");
       $("progress").textContent =
         assembly.chunks.size + " of " + assembly.total + " received";
       $("cancel").hidden = false;
@@ -783,20 +1061,35 @@ function preview(raw) {
     make("summary", details, "View exact settings");
     make("code", details, JSON.stringify(r));
     shareButton(review, match(r), r);
-    modal("Sound code v1 · " + match(r), review, [
+    modal("Sound settings · " + match(r), review, [
       [
         "Load sound",
-        () => {
+        () => guard(() => {
           stop();
           load(r);
-          navigate("player");
-        },
+          leaveFor("player");
+        }, true),
       ],
     ]);
   } catch {
     message("Check the code, version or QR set. Your sound is unchanged.");
   }
 }
+function groupInput(event) {
+  if (event.isComposing) return;
+  const field = event.target;
+  const grouped = groupEntry(field.value);
+  if (field.value === grouped) return;
+  const n = field.value.slice(0, field.selectionEnd).replaceAll("_", "").length;
+  let cursor = grouped === field.value.toUpperCase()
+    ? field.selectionEnd
+    : n + Math.floor(Math.max(0, n - 1) / 4);
+  if (event.inputType === "deleteContentForward" && grouped[cursor] === "_") cursor++;
+  field.value = grouped;
+  field.setSelectionRange(cursor, cursor);
+}
+$("entry").oninput = groupInput;
+$("entry").addEventListener("compositionend", groupInput);
 $("preview").onclick = () => preview($("entry").value);
 $("entry").onkeydown = (e) => {
   if (e.key === "Enter") $("preview").click();
@@ -866,8 +1159,14 @@ function openShare(name, recipe, player = false) {
   $("targetCode").scrollTop = $("targetLink").scrollTop = 0;
 }
 $("closeShare").onclick = () => $("soundShare").close();
-$("openShare").onclick = () => openShare($("name").textContent, sound, true);
-$("editShare").onclick = () => openShare(activeName || match(sound), sound);
+$("playerMenu").onclick = () => options($("name").textContent, [
+  ["Customize sound", () => navigate("custom")],
+  ["Share", () => openShare($("name").textContent, sound, true)],
+  ...quickOption(sound),
+]);
+$("editShare").onclick = () => labSound
+  ? openShare(match(labSound), labSound)
+  : openShare(activeName || match(sound), sound);
 $("openImport").onclick = () => {
   $("soundShare").close();
   navigate("codes");
@@ -875,7 +1174,8 @@ $("openImport").onclick = () => {
 };
 $("targetShow").onclick = () => {
   const canvas = $("targetQR");
-  if (canvas.hidden) draw(canvas, $("targetCode").textContent);
+  if (canvas.hidden)
+    draw(canvas, $($("linkRow").hidden ? "targetCode" : "targetLink").textContent);
   canvas.hidden = !canvas.hidden;
   $("targetShow").textContent = canvas.hidden ? "QR" : "Hide QR";
   if (!canvas.hidden) canvas.scrollIntoView({ block: "nearest" });
@@ -913,22 +1213,27 @@ $("targetSend").onclick = async () => {
       $("targetStatus").textContent = "Sharing unavailable. Use Copy or QR.";
   }
 };
-function exportList(asQr) {
-  if (!selected.size) {
+function exportList(asQr, items = [...selected]) {
+  if (!items.length) {
     message("Select saved sounds to export.");
     return;
   }
-  const names = $("names").checked;
+  const body = document.createElement("div");
+  make("p", body, items.map((x) => x.name).join(", "));
+  make("p", body, "Only recipes and pins are included by default. Anyone with the file or QR code can read, copy or sync it. You cannot recall copies.");
+  const label = make("label", body);
+  const names = make("input", label);
+  names.type = "checkbox";
+  label.append(" Include sound names");
   modal(
-    "Share " + selected.size + " recipes and pins?",
-    (names ? "Includes names. " : "Names omitted. ") +
-      [...selected].map((x) => x.name).join(", "),
+    (asQr ? "Library QR code" : "Export backup file") + " · " + items.length,
+    body,
     [
       [
         "Continue",
         () => {
           try {
-            const json = backup([...selected], names);
+            const json = backup(items, names.checked);
             if (asQr) {
               qr(parts(json));
               return;
@@ -948,16 +1253,14 @@ function exportList(asQr) {
     ],
   );
 }
-$("download").onclick = () => exportList(false);
-$("send").onclick = () => exportList(true);
 function fragment(hash) {
   if (!hash) return;
-  $("entry").value = hash.startsWith("#s=") ? hash.slice(3) : hash;
+  $("entry").value = groupEntry(hash.startsWith("#s=") ? hash.slice(3) : hash);
   preview($("entry").value);
 }
 window.onhashchange = () => {
   const h = location.hash;
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(page === "player" ? null : { page }, "", location.pathname);
   fragment(h);
 };
 list();

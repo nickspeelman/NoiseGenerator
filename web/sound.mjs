@@ -28,7 +28,10 @@ export function match(s) {
     ...(g.length ? g : Array(10).fill(0)),
     ...m,
     ...[...b.filter((x) => x[1]).flat(), ...Array(24).fill(0)].slice(0, 24),
-    ...layers.filter((l) => l[6] && !l[7]).flat(),
+    ...layers.filter(l => l[6] && !l[7]).flatMap(l => [
+      ...l.slice(0, 8), ...(l[8] || []).filter(Boolean),
+      ...(l[9] || []).filter(b => b[1]).flat(), ...(l[10]?.[0] ? l[10] : []),
+    ]),
   ];
   const a = values(s);
   let name,
@@ -70,20 +73,30 @@ export function validate(r) {
   check(
     Array.isArray(r) &&
       r.length === 5 &&
-      r[0] === 1 &&
+      (r[0] === 1 || r[0] === 2) &&
       r.slice(1).every(Array.isArray),
   );
   const [, l, g, p, m] = r;
   check(l.length && l.length <= 8 && p.length <= 8);
   for (const x of l) {
-    row(x, 0, 6, 0, 100, 0, 120, 0, 120, 0, 15, 0, 14, 0, 1000, 0, 1);
+    check(Array.isArray(x) && (x.length === 8 || x.length === 11));
+    if (x.length === 11) {
+      validateEffects(...x.slice(8));
+      check(x[8].length || x[9].length || x[10][0]);
+    }
+    row(x.slice(0, 8), 0, 6, 0, 100, 0, 120, 0, 120, 0, 15, 0, 14, 0, 1000, 0, 1);
     check(!x[2] || !x[3] || x[2] < x[3]);
   }
+  check(r[0] === (l.some(x => x.length === 11) ? 2 : 1));
+  validateEffects(g, p, m);
+  return r;
+}
+function validateEffects(g, p, m) {
+  check(Array.isArray(g) && Array.isArray(p) && p.length <= 8);
   if (g.length) row(g, ...Array(10).fill([-120, 120]).flat());
   for (const x of p) row(x, 20, 20000, -120, 120, 10, 2000);
   row(m, 0, 1000, 0, 120000);
   check(m[0] ? m[1] >= 1000 : !m[1]);
-  return r;
 }
 const widths = [3, 7, 7, 7, 4, 4];
 function convert(numbers, from, to, pad) {
@@ -101,11 +114,112 @@ function convert(numbers, from, to, pad) {
   if (bits && pad) result.push((v << (to - bits)) & ((1 << to) - 1));
   return result;
 }
+// Markers 9 and A. Field order and defaults are part of the wire format.
+const layerBits = [3, 7, 7, 7, 4, 4, 10, 1];
+const defaults = [0, 50, 0, 0, 0, 7, 1000, 0];
+function pack([revision, layers, graphic, bands, motion]) {
+  const bits = [];
+  function put(value, width) {
+    for (let i = width - 1; i >= 0; i--) bits.push((value >>> i) & 1);
+  }
+  put(layers.length - 1, 3);
+  put(graphic.length > 0, 1);
+  put(bands.length, 4);
+  put(motion[0] > 0, 1);
+  for (const layer of layers) {
+    // Six presence bits cost less only if omitted fields save over six bits.
+    let saved = 0;
+    for (let i = 1; i <= 6; i++)
+      if (layer[i] === defaults[i]) saved += layerBits[i];
+    const sparse = saved > 6;
+    put(sparse, 1);
+    for (let i = 0; i < 8; i++) {
+      if (sparse && i > 0 && i < 7) {
+        put(layer[i] !== defaults[i], 1);
+        if (layer[i] === defaults[i]) continue;
+      }
+      put(layer[i], layerBits[i]);
+    }
+  }
+  function payload(graphic, bands, motion) {
+    if (graphic.length) {
+      const sparse = graphic.filter(Boolean).length <= 8;
+      put(sparse, 1);
+      for (const gain of graphic) {
+        if (sparse) put(gain !== 0, 1);
+        if (!sparse || gain) put(gain + 120, 8);
+      }
+    }
+    for (const [hz, gain, q] of bands) {
+      put(hz, 15);
+      put(gain + 120, 8);
+      put(q, 11);
+    }
+    if (motion[0]) {
+      put(motion[0], 10);
+      put(motion[1], 17);
+    }
+  }
+  payload(graphic, bands, motion);
+  if (revision === 2) for (const layer of layers) {
+    put(layer.length === 11, 1);
+    if (layer.length === 8) continue;
+    const [g, b, m] = layer.slice(8);
+    put(g.length > 0, 1);
+    put(b.length, 4);
+    put(m[0] > 0, 1);
+    payload(g, b, m);
+  }
+  return [revision === 2 ? 10 : 9, ...convert(bits, 1, 5, true)];
+}
+
+function unpack(digits) {
+  const local = digits[0] === 10;
+  check(digits.length <= (local ? 769 : 150));
+  const bits = convert(digits.slice(1), 5, 1, false);
+  let pos = 0;
+  function take(width) {
+    check(pos + width <= bits.length);
+    let value = 0;
+    while (width--) value = value * 2 + bits[pos++];
+    return value;
+  }
+  const count = take(3) + 1, graphic = take(1), bands = take(4), pulse = take(1);
+  check(bands <= 8);
+  const r = [1, [], [], [], [0, 0]];
+  for (let n = 0; n < count; n++) {
+    const sparse = take(1);
+    r[1].push(layerBits.map((width, i) =>
+      sparse && i > 0 && i < 7 && !take(1) ? defaults[i] : take(width),
+    ));
+  }
+  function payload(graphic, bands, pulse) {
+    check(bands <= 8);
+    const g = [], b = [];
+    if (graphic) {
+      const sparse = take(1);
+      for (let i = 0; i < 10; i++) g.push(sparse && !take(1) ? 0 : take(8) - 120);
+    }
+    for (let i = 0; i < bands; i++) b.push([take(15), take(8) - 120, take(11)]);
+    return [g, b, pulse ? [take(10), take(17)] : [0, 0]];
+  }
+  r.splice(2, 3, ...payload(graphic, bands, pulse));
+  if (local) {
+    r[0] = 2;
+    for (const layer of r[1]) if (take(1)) layer.push(...payload(take(1), take(4), take(1)));
+  }
+  return r;
+}
+
 export function encode(r) {
+  return format(r, false);
+}
+function format(r, legacy) {
   const [, l, g, p, m] = validate(r),
     a = l[0];
   let v = [];
   if (
+    r[0] === 1 &&
     l.length === 1 &&
     a[6] === 1000 &&
     !a[7] &&
@@ -118,17 +232,25 @@ export function encode(r) {
       v.unshift(x % 32);
       x = Math.floor(x / 32);
     }
-  } else
+  } else if (legacy)
     v = [
       8,
       ...convert(new TextEncoder().encode(JSON.stringify(r)), 8, 5, true),
     ];
+  else v = pack(r);
   v.push(-v.reduce((a, b) => a + b) & 31);
   return v
     .map((x) => alphabet[x])
     .join("")
     .match(/.{1,4}/g)
     .join("_");
+}
+export function groupEntry(raw) {
+  if (raw.length > 4096 || "https".startsWith(raw) || /[^a-zA-Z0-9 _-]/.test(raw)) return raw;
+  const upper = raw.toUpperCase();
+  if (/[ -]/.test(raw)) return upper;
+  const digits = upper.replaceAll("_", "");
+  return digits.length > 2048 ? raw : digits.replace(/(.{4})(?=.)/g, "$1_");
 }
 export function decode(input) {
   check(input.length <= 4096);
@@ -152,6 +274,9 @@ export function decode(input) {
       if (c === "]") check(--d >= 0);
     }
     r = JSON.parse(j);
+    check(r[0] === 1);
+  } else if (v[0] === 9 || v[0] === 10) {
+    r = unpack(v);
   } else {
     check(v.length === 7);
     let n = v.reduce((n, x) => 32 * n + x, 0),
@@ -162,7 +287,7 @@ export function decode(input) {
     }
     r = [1, [a], [], [], [0, 0]];
   }
-  check(encode(r).replaceAll("_", "") === t);
+  check(format(r, v[0] === 8).replaceAll("_", "") === t);
   return r;
 }
 export function backup(list, names) {
